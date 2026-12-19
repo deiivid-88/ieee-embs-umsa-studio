@@ -795,17 +795,6 @@ export default function App() {
     }
   };
 
-  const handleResetCalendar = async () => {
-    setCalendarEvents(INITIAL_CALENDAR_2027);
-    if (cloudUser) {
-      await upsertCloudCalendarBatch(INITIAL_CALENDAR_2027);
-      setExportStatus(`Calendario 2027 sincronizado (${INITIAL_CALENDAR_2027.length} fechas)`);
-    } else {
-      setExportStatus(`Calendario 2027 restaurado (${INITIAL_CALENDAR_2027.length} fechas base)`);
-    }
-    setTimeout(() => setExportStatus(''), 2800);
-  };
-
   // Magic 1-click Calendar -> Studio Bridge!
   const handleOpenCalendarEventInStudio = (ev) => {
     const targetTpl =
@@ -1787,7 +1776,6 @@ export default function App() {
             onCycleStatus={handleCycleCalendarStatus}
             onDeleteEvent={handleDeleteCalendarEvent}
             onOpenInStudio={handleOpenCalendarEventInStudio}
-            onResetCalendar={handleResetCalendar}
           />
         ) : (
           <>

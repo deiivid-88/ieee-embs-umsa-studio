@@ -54,7 +54,6 @@ export default function EditorialCalendar({
   onCycleStatus,
   onDeleteEvent,
   onOpenInStudio,
-  onResetCalendar,
 }) {
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [selectedPlatform, setSelectedPlatform] = useState('Todas');
@@ -329,14 +328,6 @@ export default function EditorialCalendar({
               className="w-56 rounded-lg bg-[#0b1930] border border-slate-700/80 pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#00B5E2]"
             />
           </div>
-          <button
-            type="button"
-            onClick={onResetCalendar}
-            className="text-[11px] text-slate-500 hover:text-slate-300 underline"
-            title="Restaurar las 46 fechas base de 2027 (incluye Pioneros Biomédicos)"
-          >
-            Restaurar 2027 (46)
-          </button>
         </div>
       </div>
 
