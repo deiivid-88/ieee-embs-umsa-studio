@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Filter,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -51,6 +52,7 @@ const PLATFORM_COLORS = {
 export default function EditorialCalendar({
   events,
   onAddEvent,
+  onUpdateEvent,
   onCycleStatus,
   onDeleteEvent,
   onOpenInStudio,
@@ -61,6 +63,7 @@ export default function EditorialCalendar({
   const [selectedStatus, setSelectedStatus] = useState('todos');
   const [query, setQuery] = useState('');
   const [showNewForm, setShowNewForm] = useState(false);
+  const [editingEventId, setEditingEventId] = useState(null);
   const [openCopyCardId, setOpenCopyCardId] = useState(null);
   const [copyPlatformTab, setCopyPlatformTab] = useState('instagram'); // 'instagram' | 'linkedin' | 'tiktok'
   const [copiedId, setCopiedId] = useState('');
@@ -135,12 +138,46 @@ export default function EditorialCalendar({
     });
   };
 
+  const handleStartEditEvent = (ev) => {
+    setEditingEventId(ev.id);
+    setNewEvent({
+      date: ev.date || '2027-03-15',
+      title: ev.title || '',
+      category: ev.category || 'evento',
+      platforms: Array.isArray(ev.platforms) && ev.platforms.length ? ev.platforms : ['Instagram', 'Facebook'],
+      templateId: ev.templateId || 'social-carousel',
+      formatId: ev.formatId || '4:5',
+      designStyle: ev.designStyle || 'cinematic',
+      artworkId: ev.artworkId || 'dna-glass',
+      mode: ev.mode || 'dark',
+      hook: ev.hook || '',
+      hashtags: ev.hashtags || '',
+      status: ev.status || 'pendiente',
+      isCustom: Boolean(ev.isCustom),
+    });
+    setShowNewForm(true);
+  };
+
   const handleSubmitNew = (e) => {
     e.preventDefault();
     if (!newEvent.title.trim()) return;
     const parts = (newEvent.date || '2027-01-01').split('-');
     const monthNum = Math.min(12, Math.max(1, parseInt(parts[1], 10) || 1));
     const dayStr = String(parseInt(parts[2], 10) || 1).padStart(2, '0');
+
+    if (editingEventId && onUpdateEvent) {
+      onUpdateEvent({
+        ...newEvent,
+        id: editingEventId,
+        month: monthNum,
+        day: dayStr,
+        monthLabel: MONTH_NAMES_UPPER[monthNum] || 'ENERO',
+      });
+      setEditingEventId(null);
+      setShowNewForm(false);
+      return;
+    }
+
     onAddEvent({
       ...newEvent,
       id: `cal-custom-${Date.now()}`,
@@ -430,12 +467,24 @@ export default function EditorialCalendar({
               })}
             </div>
           </div>
-          <div className="md:col-span-2 flex items-end">
+          <div className="md:col-span-2 flex items-end gap-1.5">
+            {editingEventId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingEventId(null);
+                  setShowNewForm(false);
+                }}
+                className="py-2 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300"
+              >
+                Cancelar
+              </button>
+            )}
             <button
               type="submit"
-              className="w-full py-2 px-3 rounded-lg bg-[#7B2377] hover:bg-[#932c8e] text-xs font-bold text-white"
+              className="flex-1 py-2 px-3 rounded-lg bg-[#7B2377] hover:bg-[#932c8e] text-xs font-bold text-white"
             >
-              Guardar fecha
+              {editingEventId ? 'Actualizar' : 'Guardar fecha'}
             </button>
           </div>
         </form>
@@ -583,6 +632,14 @@ export default function EditorialCalendar({
                         >
                           <FileText size={13} />
                           <span>Copy / Guion</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditEvent(ev)}
+                          className="p-2 rounded-xl bg-[#0d1d38] hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700"
+                          title="Editar fecha, título, texto o hashtags"
+                        >
+                          <Pencil size={13} />
                         </button>
                         {ev.isCustom && (
                           <button

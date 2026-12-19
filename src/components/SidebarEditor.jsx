@@ -114,6 +114,7 @@ export default function SidebarEditor({
   cloudUser,
   onUploadCloudMedia,
   onDeleteCloudMedia,
+  onSaveTemplateDefaultsToCloud,
   isExporting,
   theme,
 }) {
@@ -2720,6 +2721,16 @@ export default function SidebarEditor({
                     </div>
                   ))}
                 </div>
+              )}
+              {cloudUser && onSaveTemplateDefaultsToCloud && (
+                <button
+                  type="button"
+                  onClick={() => onSaveTemplateDefaultsToCloud(activeTemplate.id, data)}
+                  className="w-full py-1.5 px-2.5 rounded-lg bg-[#00843D]/25 hover:bg-[#00843D]/40 border border-[#00843D]/60 text-[11px] font-bold text-emerald-200 transition-colors"
+                  title="Fija estos textos/datos como predeterminados en la nube para toda la Directiva 2027"
+                >
+                  Fijar como datos oficiales en la nube
+                </button>
               )}
             </div>
           </>

@@ -1,0 +1,17 @@
+{
+  "name": "IEEE EMBS UMSA — Brand Studio",
+  "short_name": "EMBS Studio",
+  "description": "Plataforma oficial de diseño, calendario editorial y recursos gráficos del Capítulo Estudiantil IEEE EMBS UMSA — Gestión 2027.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#051124",
+  "theme_color": "#00629B",
+  "icons": [
+    {
+      "src": "./assets/avatar-embs-umsa-oficial.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

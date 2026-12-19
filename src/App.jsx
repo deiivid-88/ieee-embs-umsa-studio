@@ -11,6 +11,7 @@ import {
   FileImage,
   FileSpreadsheet,
   Grid2x2,
+  HelpCircle,
   Maximize2,
   Moon,
   PanelLeftClose,
@@ -48,6 +49,7 @@ import SafeZoneOverlay from './brand/SafeZoneOverlay';
 import SidebarEditor from './components/SidebarEditor';
 import EditorialCalendar from './components/EditorialCalendar';
 import CloudAuthModal from './components/CloudAuthModal';
+import QuickGuideModal from './components/QuickGuideModal';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import {
   buildMediaPatchFromRows,
@@ -57,10 +59,12 @@ import {
   fetchCloudCalendar,
   fetchCloudMediaRows,
   fetchCloudPresets,
+  fetchStudioSettings,
   uploadSharedMediaFile,
   upsertCloudCalendarBatch,
   upsertCloudCalendarEvent,
   upsertCloudPreset,
+  upsertStudioSetting,
 } from './lib/cloudSync';
 
 // Social templates
@@ -280,6 +284,8 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState(null);
   const [cloudStatus, setCloudStatus] = useState(isSupabaseConfigured ? 'syncing' : 'offline');
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [cloudCalendarCount, setCloudCalendarCount] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [carouselSlideOverride, setCarouselSlideOverride] = useState(null);
   const [highlightIdxOverride, setHighlightIdxOverride] = useState(null);
@@ -354,14 +360,28 @@ export default function App() {
     }
     setCloudStatus('syncing');
     try {
-      const [calRes, preRes, mediaRes] = await Promise.all([
+      const [calRes, preRes, mediaRes, settingsRes] = await Promise.all([
         fetchCloudCalendar(),
         fetchCloudPresets(),
         fetchCloudMediaRows(),
+        fetchStudioSettings(),
       ]);
 
-      if (!calRes.error && Array.isArray(calRes.data) && calRes.data.length > 0) {
-        setCalendarEvents(calRes.data);
+      if (!calRes.error && Array.isArray(calRes.data)) {
+        setCloudCalendarCount(calRes.data.length);
+        if (calRes.data.length > 0) {
+          setCalendarEvents(calRes.data);
+        }
+      }
+      if (!settingsRes.error && settingsRes.data?.template_defaults) {
+        const cloudDefaults = settingsRes.data.template_defaults;
+        setTemplateDataMap((prev) => {
+          const next = { ...prev };
+          for (const key of Object.keys(cloudDefaults)) {
+            next[key] = { ...(DEFAULT_TEMPLATE_DATA[key] || {}), ...cloudDefaults[key] };
+          }
+          return next;
+        });
       }
       if (!preRes.error && Array.isArray(preRes.data) && preRes.data.length > 0) {
         setPresets(preRes.data);
@@ -420,8 +440,26 @@ export default function App() {
         { event: '*', schema: 'public', table: 'calendar_events' },
         async () => {
           const { data, error } = await fetchCloudCalendar();
-          if (!error && Array.isArray(data) && data.length > 0) {
-            setCalendarEvents(data);
+          if (!error && Array.isArray(data)) {
+            setCloudCalendarCount(data.length);
+            if (data.length > 0) setCalendarEvents(data);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'studio_settings' },
+        async () => {
+          const { data, error } = await fetchStudioSettings();
+          if (!error && data?.template_defaults) {
+            const cloudDefaults = data.template_defaults;
+            setTemplateDataMap((prev) => {
+              const next = { ...prev };
+              for (const key of Object.keys(cloudDefaults)) {
+                next[key] = { ...(DEFAULT_TEMPLATE_DATA[key] || {}), ...cloudDefaults[key] };
+              }
+              return next;
+            });
           }
         }
       )
@@ -466,8 +504,26 @@ export default function App() {
   const handleSeedCalendarToCloud = async () => {
     const { error } = await upsertCloudCalendarBatch(calendarEvents);
     if (error) throw error;
+    setCloudCalendarCount(calendarEvents.length);
     setCloudStatus('synced');
     setExportStatus(`${calendarEvents.length} fechas sincronizadas en Supabase`);
+    setTimeout(() => setExportStatus(''), 3200);
+  };
+
+  const handleSaveTemplateDefaultsToCloud = async (templateId, templateData) => {
+    if (!cloudUser) return;
+    setExportStatus('Guardando datos oficiales en la nube...');
+    const { data: existing } = await fetchStudioSettings();
+    const mergedDefaults = {
+      ...(existing?.template_defaults || {}),
+      [templateId]: templateData,
+    };
+    const { error } = await upsertStudioSetting('template_defaults', mergedDefaults);
+    if (error) {
+      setExportStatus(`Error al guardar: ${error.message}`);
+    } else {
+      setExportStatus('Datos oficiales fijados en la nube para todos');
+    }
     setTimeout(() => setExportStatus(''), 3200);
   };
 
@@ -761,6 +817,7 @@ export default function App() {
     setCalendarEvents((prev) => [...prev, ev]);
     if (cloudUser) {
       const { error } = await upsertCloudCalendarEvent(ev);
+      if (!error) setCloudCalendarCount((c) => c + 1);
       setExportStatus(
         error
           ? `Guardado local (error nube: ${error.message})`
@@ -770,6 +827,19 @@ export default function App() {
       setExportStatus(`Fecha agregada (local): ${ev.title}`);
     }
     setTimeout(() => setExportStatus(''), 3000);
+  };
+
+  const handleUpdateCalendarEvent = async (updatedEv) => {
+    setCalendarEvents((prev) => prev.map((ev) => (ev.id === updatedEv.id ? { ...ev, ...updatedEv } : ev)));
+    if (cloudUser) {
+      const { error } = await upsertCloudCalendarEvent(updatedEv);
+      setExportStatus(
+        error ? `Actualizado local (error nube)` : `Fecha actualizada en la nube: ${updatedEv.title}`
+      );
+    } else {
+      setExportStatus(`Fecha actualizada (local): ${updatedEv.title}`);
+    }
+    setTimeout(() => setExportStatus(''), 2800);
   };
 
   const handleCycleCalendarStatus = async (id) => {
@@ -1665,6 +1735,16 @@ export default function App() {
               <Cloud size={13} />
               <span className="hidden sm:inline">{cloudUser ? 'Directiva' : 'Nube'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="p-1.5 rounded-lg bg-[#0d1d38] hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white"
+              title="Guía rápida para la Directiva 2027"
+              aria-label="Guía rápida"
+            >
+              <HelpCircle size={15} />
+            </button>
           </div>
 
           {!isCalendarView && (
@@ -1773,6 +1853,7 @@ export default function App() {
           <EditorialCalendar
             events={calendarEvents}
             onAddEvent={handleAddCalendarEvent}
+            onUpdateEvent={handleUpdateCalendarEvent}
             onCycleStatus={handleCycleCalendarStatus}
             onDeleteEvent={handleDeleteCalendarEvent}
             onOpenInStudio={handleOpenCalendarEventInStudio}
@@ -1863,6 +1944,7 @@ export default function App() {
                   cloudUser={cloudUser}
                   onUploadCloudMedia={handleUploadCloudMedia}
                   onDeleteCloudMedia={handleDeleteCloudMedia}
+                  onSaveTemplateDefaultsToCloud={handleSaveTemplateDefaultsToCloud}
                   isExporting={isExporting}
                   theme={theme}
                 />
@@ -2250,9 +2332,12 @@ export default function App() {
         user={cloudUser}
         cloudStatus={cloudStatus}
         calendarCount={calendarEvents.length}
+        cloudCalendarCount={cloudCalendarCount}
         onSyncNow={syncFromCloud}
         onSeedCalendarToCloud={handleSeedCalendarToCloud}
       />
+
+      <QuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </>
   );
 }

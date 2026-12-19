@@ -16,6 +16,7 @@ export default function CloudAuthModal({
   user,
   cloudStatus,
   calendarCount,
+  cloudCalendarCount = 0,
   onSyncNow,
   onSeedCalendarToCloud,
 }) {
@@ -177,24 +178,31 @@ export default function CloudAuthModal({
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className={cloudCalendarCount === 0 ? 'grid grid-cols-2 gap-2' : ''}>
                 <button
                   type="button"
                   onClick={onSyncNow}
                   disabled={loading}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#00629B] hover:bg-[#0076ba] text-xs font-bold text-white disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#00629B] hover:bg-[#0076ba] text-xs font-bold text-white disabled:opacity-50"
                 >
                   <RefreshCw size={13} /> Actualizar ahora
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSeed}
-                  disabled={loading}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#7B2377] hover:bg-[#932c8e] text-xs font-bold text-white disabled:opacity-50"
-                >
-                  <CloudUpload size={13} /> Subir calendario
-                </button>
+                {cloudCalendarCount === 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSeed}
+                    disabled={loading}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#7B2377] hover:bg-[#932c8e] text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    <CloudUpload size={13} /> Subir calendario
+                  </button>
+                )}
               </div>
+              {cloudCalendarCount > 0 && (
+                <div className="text-[11px] text-emerald-300/90 bg-emerald-950/35 border border-emerald-800/60 rounded-lg px-3 py-1.5 text-center">
+                  Calendario en nube activo ({cloudCalendarCount} fechas). Los cambios se guardan solos.
+                </div>
+              )}
 
               <button
                 type="button"

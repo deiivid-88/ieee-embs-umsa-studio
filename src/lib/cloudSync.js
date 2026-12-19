@@ -182,17 +182,90 @@ function sanitizeFilename(name = 'archivo.png') {
     .slice(0, 60);
 }
 
+/**
+ * Compresses large phone photos in-browser before uploading to Supabase Storage (5 MB limit).
+ * Preserves SVG untouched and preserves PNG transparency for logos/signatures.
+ */
+export async function compressImageForUpload(file, kind = 'photo') {
+  if (!file || file.type === 'image/svg+xml') return file;
+  if (!file.type || !file.type.startsWith('image/')) return file;
+
+  const isAlphaAsset = kind === 'signature' || kind === 'coLogo' || kind === 'sponsorLogo';
+  const maxDim = isAlphaAsset ? 900 : 1280;
+
+  // Small already-optimized files (< 450 KB) pass straight through
+  if (file.size <= 450 * 1024 && !isAlphaAsset) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        let { naturalWidth: w, naturalHeight: h } = img;
+        if (!w || !h) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+
+        // If already small enough and no resize needed for alpha asset, return original
+        if (scale === 1 && file.size <= 600 * 1024) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const outMime = isAlphaAsset ? 'image/png' : 'image/jpeg';
+        const outExt = isAlphaAsset ? 'png' : 'jpg';
+        const quality = isAlphaAsset ? undefined : 0.85;
+
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const baseName = (file.name || kind).replace(/\.[^.]+$/, '');
+            resolve(new File([blob], `${baseName}.${outExt}`, { type: outMime }));
+          },
+          outMime,
+          quality
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export async function uploadSharedMediaFile(file, slotKey, kind, label = '') {
   if (!supabase) return { data: null, error: new Error('Supabase no configurado') };
-  const cleanName = sanitizeFilename(file.name || `${slotKey}.png`);
+  const preparedFile = await compressImageForUpload(file, kind);
+  const cleanName = sanitizeFilename(preparedFile.name || `${slotKey}.png`);
   const safeSlot = slotKey.replace(/[^a-zA-Z0-9_-]/g, '_');
   const storagePath = `${kind}/${safeSlot}_${Date.now()}_${cleanName}`;
 
   const { error: uploadError } = await supabase.storage
     .from(MEDIA_BUCKET)
-    .upload(storagePath, file, {
+    .upload(storagePath, preparedFile, {
       upsert: true,
-      contentType: file.type || 'image/png',
+      contentType: preparedFile.type || 'image/png',
       cacheControl: '3600',
     });
 
@@ -223,5 +296,30 @@ export async function deleteSharedMediaSlot(slotKey, storagePath = null) {
     await supabase.storage.from(MEDIA_BUCKET).remove([storagePath]);
   }
   const { error } = await supabase.from('shared_media').delete().eq('slot_key', slotKey);
+  return { error };
+}
+
+// ---- Global Studio Settings (Official shared defaults across all devices) ----
+export async function fetchStudioSettings() {
+  if (!supabase) return { data: null, error: new Error('Supabase no configurado') };
+  const { data, error } = await supabase.from('studio_settings').select('key, value');
+  if (error) return { data: null, error };
+  const map = {};
+  for (const row of data || []) {
+    map[row.key] = row.value;
+  }
+  return { data: map, error: null };
+}
+
+export async function upsertStudioSetting(key, value) {
+  if (!supabase) return { error: new Error('Supabase no configurado') };
+  const { error } = await supabase.from('studio_settings').upsert(
+    {
+      key,
+      value,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' }
+  );
   return { error };
 }

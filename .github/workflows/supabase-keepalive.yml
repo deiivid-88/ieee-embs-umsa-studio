@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 5 days at 12:00 UTC to keep the free Supabase project active
+    - cron: '0 12 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Data API
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://ddqryurofvxcvsjvnrpg.supabase.co/rest/v1/calendar_events?select=id&limit=1" \
+            -H "apikey: sb_publishable_OJ2_SfgcNdLbQf4MzFRO_w_wv7e2To_")
+          echo "Supabase HTTP status: $STATUS"
+          if [ "$STATUS" -ge 400 ]; then
+            echo "Warning: unexpected status code $STATUS"
+            exit 1
+          fi
