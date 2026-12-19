@@ -111,6 +111,9 @@ export default function SidebarEditor({
   onExportAllHighlights,
   onExportAllVcards,
   onExportBatchPngs,
+  cloudUser,
+  onUploadCloudMedia,
+  onDeleteCloudMedia,
   isExporting,
   theme,
 }) {
@@ -156,6 +159,11 @@ export default function SidebarEditor({
   const handleSingleImageUpload = async (e, fieldKey) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (cloudUser && onUploadCloudMedia) {
+      await onUploadCloudMedia(file, fieldKey, fieldKey === 'customArtwork' ? 'customArtwork' : 'photo', file.name);
+      e.target.value = '';
+      return;
+    }
     const dataUrl = await readFileAsDataUrl(file);
     onChangeMedia({ ...media, [fieldKey]: dataUrl });
     e.target.value = '';
@@ -164,6 +172,16 @@ export default function SidebarEditor({
   const handleMultiLogoUpload = async (e, listKey) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+    if (cloudUser && onUploadCloudMedia) {
+      const prefix = listKey === 'coLogos' ? 'co' : 'sponsor';
+      const kind = listKey === 'coLogos' ? 'coLogo' : 'sponsorLogo';
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        await onUploadCloudMedia(f, `${prefix}:${Date.now()}-${i}`, kind, f.name.replace(/\.[^.]+$/, ''));
+      }
+      e.target.value = '';
+      return;
+    }
     const added = await Promise.all(
       files.map(async (f, i) => ({
         id: `${Date.now()}-${i}`,
@@ -178,6 +196,11 @@ export default function SidebarEditor({
   const handleSignatureUpload = async (e, index) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (cloudUser && onUploadCloudMedia) {
+      await onUploadCloudMedia(file, `sig:${index}`, 'signature', `Firma #${index + 1}`);
+      e.target.value = '';
+      return;
+    }
     const dataUrl = await readFileAsDataUrl(file);
     const next = [...(media.signatures || [null, null, null])];
     next[index] = dataUrl;
@@ -188,6 +211,11 @@ export default function SidebarEditor({
   const handleBoardPhotoUpload = async (e, memberId) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (cloudUser && onUploadCloudMedia) {
+      await onUploadCloudMedia(file, `board:${memberId}`, 'board', memberId);
+      e.target.value = '';
+      return;
+    }
     const dataUrl = await readFileAsDataUrl(file);
     onChangeMedia({
       ...media,
@@ -2725,9 +2753,13 @@ export default function SidebarEditor({
                     />
                     <button
                       type="button"
-                      onClick={() =>
-                        onChangeMedia({ ...media, photo: null, photoZoom: 1, photoX: 0, photoY: 0 })
-                      }
+                      onClick={() => {
+                        if (cloudUser && onDeleteCloudMedia && media.storagePaths?.photo) {
+                          onDeleteCloudMedia('photo', media.storagePaths.photo);
+                        } else {
+                          onChangeMedia({ ...media, photo: null, photoZoom: 1, photoX: 0, photoY: 0 });
+                        }
+                      }}
                       className="text-xs text-red-400 hover:text-red-300 inline-flex items-center gap-1"
                     >
                       <Trash2 size={12} /> Quitar
@@ -2802,12 +2834,16 @@ export default function SidebarEditor({
                       <img src={logo.dataUrl} alt={logo.name} className="h-full max-w-[72px] object-contain" />
                       <button
                         type="button"
-                        onClick={() =>
-                          onChangeMedia({
-                            ...media,
-                            coLogos: media.coLogos.filter((c) => c.id !== logo.id),
-                          })
-                        }
+                        onClick={() => {
+                          if (cloudUser && onDeleteCloudMedia && logo.storagePath) {
+                            onDeleteCloudMedia(`co:${logo.id}`, logo.storagePath);
+                          } else {
+                            onChangeMedia({
+                              ...media,
+                              coLogos: media.coLogos.filter((c) => c.id !== logo.id),
+                            });
+                          }
+                        }}
                         className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center"
                       >
                         ×
@@ -2842,12 +2878,16 @@ export default function SidebarEditor({
                       <img src={logo.dataUrl} alt={logo.name} className="h-full max-w-[72px] object-contain" />
                       <button
                         type="button"
-                        onClick={() =>
-                          onChangeMedia({
-                            ...media,
-                            sponsorLogos: media.sponsorLogos.filter((c) => c.id !== logo.id),
-                          })
-                        }
+                        onClick={() => {
+                          if (cloudUser && onDeleteCloudMedia && logo.storagePath) {
+                            onDeleteCloudMedia(`sponsor:${logo.id}`, logo.storagePath);
+                          } else {
+                            onChangeMedia({
+                              ...media,
+                              sponsorLogos: media.sponsorLogos.filter((c) => c.id !== logo.id),
+                            });
+                          }
+                        }}
                         className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center"
                       >
                         ×
@@ -2884,9 +2924,13 @@ export default function SidebarEditor({
                         <button
                           type="button"
                           onClick={() => {
-                            const next = [...(media.signatures || [null, null, null])];
-                            next[idx] = null;
-                            onChangeMedia({ ...media, signatures: next });
+                            if (cloudUser && onDeleteCloudMedia && media.storagePaths?.[`sig:${idx}`]) {
+                              onDeleteCloudMedia(`sig:${idx}`, media.storagePaths[`sig:${idx}`]);
+                            } else {
+                              const next = [...(media.signatures || [null, null, null])];
+                              next[idx] = null;
+                              onChangeMedia({ ...media, signatures: next });
+                            }
                           }}
                           className="text-red-400 hover:text-red-300"
                         >

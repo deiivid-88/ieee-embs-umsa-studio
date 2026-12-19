@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Cloud,
   Download,
   FileImage,
   FileSpreadsheet,
@@ -46,6 +47,21 @@ import {
 import SafeZoneOverlay from './brand/SafeZoneOverlay';
 import SidebarEditor from './components/SidebarEditor';
 import EditorialCalendar from './components/EditorialCalendar';
+import CloudAuthModal from './components/CloudAuthModal';
+import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
+import {
+  buildMediaPatchFromRows,
+  deleteCloudCalendarEvent,
+  deleteCloudPreset,
+  deleteSharedMediaSlot,
+  fetchCloudCalendar,
+  fetchCloudMediaRows,
+  fetchCloudPresets,
+  uploadSharedMediaFile,
+  upsertCloudCalendarBatch,
+  upsertCloudCalendarEvent,
+  upsertCloudPreset,
+} from './lib/cloudSync';
 
 // Social templates
 import EventTemplate from './templates/social/EventTemplate';
@@ -260,6 +276,11 @@ export default function App() {
   const [exportStatus, setExportStatus] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
+  // Supabase Cloud Sync & Directiva Auth
+  const [cloudUser, setCloudUser] = useState(null);
+  const [cloudStatus, setCloudStatus] = useState(isSupabaseConfigured ? 'syncing' : 'offline');
+  const [cloudModalOpen, setCloudModalOpen] = useState(false);
+
   const [carouselSlideOverride, setCarouselSlideOverride] = useState(null);
   const [highlightIdxOverride, setHighlightIdxOverride] = useState(null);
   const [batchDataOverride, setBatchDataOverride] = useState(null);
@@ -325,6 +346,217 @@ export default function App() {
       // ignore
     }
   }, [calendarEvents]);
+
+  const syncFromCloud = useCallback(async () => {
+    if (!supabase) {
+      setCloudStatus('offline');
+      return;
+    }
+    setCloudStatus('syncing');
+    try {
+      const [calRes, preRes, mediaRes] = await Promise.all([
+        fetchCloudCalendar(),
+        fetchCloudPresets(),
+        fetchCloudMediaRows(),
+      ]);
+
+      if (!calRes.error && Array.isArray(calRes.data) && calRes.data.length > 0) {
+        setCalendarEvents(calRes.data);
+      }
+      if (!preRes.error && Array.isArray(preRes.data) && preRes.data.length > 0) {
+        setPresets(preRes.data);
+        try {
+          localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(preRes.data));
+        } catch {
+          // ignore
+        }
+      }
+      if (!mediaRes.error && Array.isArray(mediaRes.data) && mediaRes.data.length > 0) {
+        const patch = buildMediaPatchFromRows(mediaRes.data);
+        setMedia((prev) => ({
+          ...prev,
+          photo: patch.photo || prev.photo,
+          customArtwork: patch.customArtwork || prev.customArtwork,
+          boardPhotos: { ...(prev.boardPhotos || {}), ...patch.boardPhotos },
+          coLogos: patch.coLogos.length > 0 ? patch.coLogos : prev.coLogos,
+          sponsorLogos: patch.sponsorLogos.length > 0 ? patch.sponsorLogos : prev.sponsorLogos,
+          signatures: [
+            patch.signatures[0] || prev.signatures?.[0] || null,
+            patch.signatures[1] || prev.signatures?.[1] || null,
+            patch.signatures[2] || prev.signatures?.[2] || null,
+          ],
+          storagePaths: { ...(prev.storagePaths || {}), ...patch.storagePaths },
+        }));
+      }
+
+      if (calRes.error && preRes.error && mediaRes.error) {
+        setCloudStatus('offline');
+      } else {
+        setCloudStatus('synced');
+      }
+    } catch {
+      setCloudStatus('offline');
+    }
+  }, []);
+
+  // Auth listener + initial cloud fetch + Realtime subscriptions
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    supabase.auth.getSession().then(({ data }) => {
+      setCloudUser(data?.session?.user || null);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCloudUser(session?.user || null);
+    });
+
+    syncFromCloud();
+
+    const channel = supabase
+      .channel('embs-studio-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calendar_events' },
+        async () => {
+          const { data, error } = await fetchCloudCalendar();
+          if (!error && Array.isArray(data) && data.length > 0) {
+            setCalendarEvents(data);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shared_presets' },
+        async () => {
+          const { data, error } = await fetchCloudPresets();
+          if (!error && Array.isArray(data)) {
+            setPresets(data);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shared_media' },
+        async () => {
+          const { data, error } = await fetchCloudMediaRows();
+          if (!error && Array.isArray(data)) {
+            const patch = buildMediaPatchFromRows(data);
+            setMedia((prev) => ({
+              ...prev,
+              photo: patch.photo,
+              customArtwork: patch.customArtwork,
+              boardPhotos: patch.boardPhotos,
+              coLogos: patch.coLogos,
+              sponsorLogos: patch.sponsorLogos,
+              signatures: patch.signatures,
+              storagePaths: patch.storagePaths,
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+      supabase.removeChannel(channel);
+    };
+  }, [syncFromCloud]);
+
+  const handleSeedCalendarToCloud = async () => {
+    const { error } = await upsertCloudCalendarBatch(calendarEvents);
+    if (error) throw error;
+    setCloudStatus('synced');
+    setExportStatus(`${calendarEvents.length} fechas sincronizadas en Supabase`);
+    setTimeout(() => setExportStatus(''), 3200);
+  };
+
+  const handleUploadCloudMedia = async (file, slotKey, kind, label = '') => {
+    setExportStatus('Subiendo imagen a la nube...');
+    const { data, error } = await uploadSharedMediaFile(file, slotKey, kind, label);
+    if (error) {
+      setExportStatus(`Error al subir: ${error.message}`);
+      setTimeout(() => setExportStatus(''), 4000);
+      return;
+    }
+    const { publicUrl, storagePath } = data;
+    setMedia((prev) => {
+      const nextPaths = { ...(prev.storagePaths || {}), [slotKey]: storagePath };
+      if (kind === 'photo') return { ...prev, photo: publicUrl, storagePaths: nextPaths };
+      if (kind === 'customArtwork') return { ...prev, customArtwork: publicUrl, storagePaths: nextPaths };
+      if (kind === 'board') {
+        const memberId = slotKey.replace(/^board:/, '');
+        return {
+          ...prev,
+          boardPhotos: { ...(prev.boardPhotos || {}), [memberId]: publicUrl },
+          storagePaths: nextPaths,
+        };
+      }
+      if (kind === 'coLogo') {
+        const id = slotKey.replace(/^co:/, '');
+        return {
+          ...prev,
+          coLogos: [...(prev.coLogos || []), { id, name: label || 'Co-organizador', dataUrl: publicUrl, storagePath }],
+          storagePaths: nextPaths,
+        };
+      }
+      if (kind === 'sponsorLogo') {
+        const id = slotKey.replace(/^sponsor:/, '');
+        return {
+          ...prev,
+          sponsorLogos: [...(prev.sponsorLogos || []), { id, name: label || 'Auspiciador', dataUrl: publicUrl, storagePath }],
+          storagePaths: nextPaths,
+        };
+      }
+      if (kind === 'signature') {
+        const idx = parseInt(slotKey.replace(/^sig:/, ''), 10);
+        const nextSigs = [...(prev.signatures || [null, null, null])];
+        if (!Number.isNaN(idx) && idx >= 0 && idx < 3) nextSigs[idx] = publicUrl;
+        return { ...prev, signatures: nextSigs, storagePaths: nextPaths };
+      }
+      return { ...prev, storagePaths: nextPaths };
+    });
+    setExportStatus('Imagen guardada en la nube (visible para todos)');
+    setTimeout(() => setExportStatus(''), 3200);
+  };
+
+  const handleDeleteCloudMedia = async (slotKey, storagePath) => {
+    const { error } = await deleteSharedMediaSlot(slotKey, storagePath);
+    if (error) {
+      setExportStatus(`Error al eliminar: ${error.message}`);
+      setTimeout(() => setExportStatus(''), 3500);
+      return;
+    }
+    setMedia((prev) => {
+      const nextPaths = { ...(prev.storagePaths || {}) };
+      delete nextPaths[slotKey];
+      if (slotKey === 'photo') return { ...prev, photo: null, photoZoom: 1, photoX: 0, photoY: 0, storagePaths: nextPaths };
+      if (slotKey === 'customArtwork') return { ...prev, customArtwork: null, storagePaths: nextPaths };
+      if (slotKey.startsWith('board:')) {
+        const memberId = slotKey.replace(/^board:/, '');
+        const nextBoard = { ...(prev.boardPhotos || {}) };
+        delete nextBoard[memberId];
+        return { ...prev, boardPhotos: nextBoard, storagePaths: nextPaths };
+      }
+      if (slotKey.startsWith('co:')) {
+        const id = slotKey.replace(/^co:/, '');
+        return { ...prev, coLogos: (prev.coLogos || []).filter((c) => c.id !== id), storagePaths: nextPaths };
+      }
+      if (slotKey.startsWith('sponsor:')) {
+        const id = slotKey.replace(/^sponsor:/, '');
+        return { ...prev, sponsorLogos: (prev.sponsorLogos || []).filter((c) => c.id !== id), storagePaths: nextPaths };
+      }
+      if (slotKey.startsWith('sig:')) {
+        const idx = parseInt(slotKey.replace(/^sig:/, ''), 10);
+        const nextSigs = [...(prev.signatures || [null, null, null])];
+        if (!Number.isNaN(idx) && idx >= 0 && idx < 3) nextSigs[idx] = null;
+        return { ...prev, signatures: nextSigs, storagePaths: nextPaths };
+      }
+      return { ...prev, storagePaths: nextPaths };
+    });
+    setExportStatus('Archivo eliminado de la nube');
+    setTimeout(() => setExportStatus(''), 2500);
+  };
 
   const activeTemplate = useMemo(
     () => TEMPLATE_CATALOG.find((t) => t.id === activeTemplateId) || TEMPLATE_CATALOG[0],
@@ -524,31 +756,53 @@ export default function App() {
     setStyleConfigMap((prev) => ({ ...prev, [activeTemplate.id]: nextStyle }));
   };
 
-  // Calendar 2027 handlers
-  const handleAddCalendarEvent = (ev) => {
+  // Calendar 2027 handlers (auto-sync to Supabase when Directiva is signed in)
+  const handleAddCalendarEvent = async (ev) => {
     setCalendarEvents((prev) => [...prev, ev]);
-    setExportStatus(`Fecha agregada: ${ev.title}`);
-    setTimeout(() => setExportStatus(''), 2800);
+    if (cloudUser) {
+      const { error } = await upsertCloudCalendarEvent(ev);
+      setExportStatus(
+        error
+          ? `Guardado local (error nube: ${error.message})`
+          : `Fecha publicada en la nube: ${ev.title}`
+      );
+    } else {
+      setExportStatus(`Fecha agregada (local): ${ev.title}`);
+    }
+    setTimeout(() => setExportStatus(''), 3000);
   };
 
-  const handleCycleCalendarStatus = (id) => {
+  const handleCycleCalendarStatus = async (id) => {
     const order = ['pendiente', 'disenado', 'publicado'];
+    let updatedEvent = null;
     setCalendarEvents((prev) =>
       prev.map((ev) => {
         if (ev.id !== id) return ev;
         const nextIdx = (order.indexOf(ev.status) + 1) % order.length;
-        return { ...ev, status: order[nextIdx] };
+        updatedEvent = { ...ev, status: order[nextIdx] };
+        return updatedEvent;
       })
     );
+    if (cloudUser && updatedEvent) {
+      await upsertCloudCalendarEvent(updatedEvent);
+    }
   };
 
-  const handleDeleteCalendarEvent = (id) => {
+  const handleDeleteCalendarEvent = async (id) => {
     setCalendarEvents((prev) => prev.filter((ev) => ev.id !== id));
+    if (cloudUser) {
+      await deleteCloudCalendarEvent(id);
+    }
   };
 
-  const handleResetCalendar = () => {
+  const handleResetCalendar = async () => {
     setCalendarEvents(INITIAL_CALENDAR_2027);
-    setExportStatus(`Calendario 2027 restaurado (${INITIAL_CALENDAR_2027.length} fechas base)`);
+    if (cloudUser) {
+      await upsertCloudCalendarBatch(INITIAL_CALENDAR_2027);
+      setExportStatus(`Calendario 2027 sincronizado (${INITIAL_CALENDAR_2027.length} fechas)`);
+    } else {
+      setExportStatus(`Calendario 2027 restaurado (${INITIAL_CALENDAR_2027.length} fechas base)`);
+    }
     setTimeout(() => setExportStatus(''), 2800);
   };
 
@@ -640,7 +894,7 @@ export default function App() {
     setTimeout(() => setExportStatus(''), 3200);
   };
 
-  const handleSavePreset = (name) => {
+  const handleSavePreset = async (name) => {
     const entry = {
       id: `preset-${Date.now()}`,
       name,
@@ -648,6 +902,7 @@ export default function App() {
       themeMode,
       data: activeData,
       style: activeStyle,
+      isCloud: Boolean(cloudUser),
     };
     const next = [entry, ...presets];
     setPresets(next);
@@ -656,8 +911,13 @@ export default function App() {
     } catch {
       // ignore
     }
-    setExportStatus(`Preset "${name}" guardado`);
-    setTimeout(() => setExportStatus(''), 2500);
+    if (cloudUser) {
+      const { error } = await upsertCloudPreset(entry, cloudUser.id);
+      setExportStatus(error ? `Preset local (error nube)` : `Preset "${name}" guardado en la nube`);
+    } else {
+      setExportStatus(`Preset "${name}" guardado`);
+    }
+    setTimeout(() => setExportStatus(''), 2800);
   };
 
   const handleLoadPreset = (preset) => {
@@ -670,13 +930,16 @@ export default function App() {
     setTimeout(() => setExportStatus(''), 2200);
   };
 
-  const handleDeletePreset = (id) => {
+  const handleDeletePreset = async (id) => {
     const next = presets.filter((p) => p.id !== id);
     setPresets(next);
     try {
       localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // ignore
+    }
+    if (cloudUser) {
+      await deleteCloudPreset(id);
     }
   };
 
@@ -1390,6 +1653,29 @@ export default function App() {
                 );
               })}
             </nav>
+
+            <button
+              type="button"
+              onClick={() => setCloudModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+                cloudUser
+                  ? 'bg-[#00843D]/25 border-[#00843D]/70 text-emerald-200 hover:bg-[#00843D]/35'
+                  : 'bg-[#0d1d38] border-slate-700/80 text-slate-200 hover:bg-slate-800'
+              }`}
+              title="Base de datos compartida (Supabase) y acceso de Directiva 2027"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  cloudStatus === 'synced'
+                    ? 'bg-emerald-400'
+                    : cloudStatus === 'syncing'
+                      ? 'bg-[#00B5E2] animate-pulse'
+                      : 'bg-amber-400'
+                }`}
+              />
+              <Cloud size={13} />
+              <span className="hidden sm:inline">{cloudUser ? 'Directiva' : 'Nube'}</span>
+            </button>
           </div>
 
           {!isCalendarView && (
@@ -1586,6 +1872,9 @@ export default function App() {
                   onExportAllHighlights={handleExportAllHighlights}
                   onExportAllVcards={handleExportAllVcards}
                   onExportBatchPngs={handleExportBatchPngs}
+                  cloudUser={cloudUser}
+                  onUploadCloudMedia={handleUploadCloudMedia}
+                  onDeleteCloudMedia={handleDeleteCloudMedia}
                   isExporting={isExporting}
                   theme={theme}
                 />
@@ -1965,6 +2254,17 @@ export default function App() {
 
       {/* ================= DEDICATED VECTORIAL @MEDIA PRINT TREE ================= */}
       <div id="print-root">{renderPrintContent()}</div>
+
+      {/* ================= SUPABASE CLOUD AUTH MODAL ================= */}
+      <CloudAuthModal
+        open={cloudModalOpen}
+        onClose={() => setCloudModalOpen(false)}
+        user={cloudUser}
+        cloudStatus={cloudStatus}
+        calendarCount={calendarEvents.length}
+        onSyncNow={syncFromCloud}
+        onSeedCalendarToCloud={handleSeedCalendarToCloud}
+      />
     </>
   );
 }
