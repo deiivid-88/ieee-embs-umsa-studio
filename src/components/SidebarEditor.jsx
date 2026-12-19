@@ -10,11 +10,14 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FileCode2,
   FileSpreadsheet,
   Grid2x2,
   ImagePlus,
   Layers,
+  Move,
   Palette,
   Plus,
   Printer,
@@ -25,7 +28,9 @@ import {
   Shuffle,
   Sliders,
   Sparkles,
+  Square,
   Trash2,
+  Type,
   Upload,
   Users,
 } from 'lucide-react';
@@ -34,6 +39,7 @@ import {
   BADGE_SIZES,
   BIOMEDICAL_MOTIFS,
   BOARD_2027,
+  COLOR_PRESET_PALETTES,
   PAPER_FORMATS_LANDSCAPE,
   PAPER_FORMATS_PORTRAIT,
   SCHEDULE_BLOCK_TYPES,
@@ -115,6 +121,10 @@ export default function SidebarEditor({
   onUploadCloudMedia,
   onDeleteCloudMedia,
   onSaveTemplateDefaultsToCloud,
+  canvasDims,
+  selectedLayerId,
+  onSelectLayer,
+  onAddFreeformPhoto,
   isExporting,
   theme,
 }) {
@@ -382,17 +392,155 @@ export default function SidebarEditor({
     patch({ items: scheduleItems.filter((_, i) => i !== idx) });
   };
 
+  const customLayers = styleConfig.layers || [];
+  const selectedLayer = customLayers.find((l) => l.id === selectedLayerId) || null;
+  const colorOverrides = styleConfig.colorOverrides || {};
+  const layoutShift = styleConfig.layoutShift || { x: 0, y: 0, scale: 1 };
+
+  const updateLayers = (nextLayers) => onChangeStyle({ ...styleConfig, layers: nextLayers });
+
+  const updateLayerById = (id, updates) => {
+    updateLayers(customLayers.map((l) => (l.id === id ? { ...l, ...updates } : l)));
+  };
+
+  const handleAddTextLayer = () => {
+    const cw = canvasDims?.width || 1080;
+    const ch = canvasDims?.height || 1350;
+    const w = Math.min(540, Math.round(cw * 0.56));
+    const h = 110;
+    const newLayer = {
+      id: `layer-txt-${Date.now()}`,
+      type: 'text',
+      label: 'Texto libre',
+      x: Math.round((cw - w) / 2),
+      y: Math.round((ch - h) / 2),
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 1,
+      text: 'NUEVO TEXTO',
+      fontSize: 44,
+      fontWeight: 800,
+      fontFamily: 'sans',
+      color: '#FFFFFF',
+      bgColor: '#7B2377',
+      borderColor: '#00B5E2',
+      borderWidth: 2,
+      borderRadius: 18,
+      textAlign: 'center',
+      paddingX: 24,
+      paddingY: 14,
+      shadow: true,
+    };
+    updateLayers([...customLayers, newLayer]);
+    if (onSelectLayer) onSelectLayer(newLayer.id);
+  };
+
+  const handleAddShapeLayer = (shapeKind = 'rect') => {
+    const cw = canvasDims?.width || 1080;
+    const ch = canvasDims?.height || 1350;
+    const w = shapeKind === 'circle' ? 240 : 380;
+    const h = shapeKind === 'circle' ? 240 : shapeKind === 'pill' ? 84 : 200;
+    const newLayer = {
+      id: `layer-shp-${Date.now()}`,
+      type: 'shape',
+      label: shapeKind === 'circle' ? 'Círculo' : shapeKind === 'pill' ? 'Píldora' : 'Panel',
+      shape: shapeKind,
+      x: Math.round((cw - w) / 2),
+      y: Math.round((ch - h) / 2),
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 0.9,
+      fillColor: '#00629B',
+      borderColor: '#00B5E2',
+      borderWidth: 2,
+      borderRadius: 24,
+      shadow: true,
+    };
+    updateLayers([...customLayers, newLayer]);
+    if (onSelectLayer) onSelectLayer(newLayer.id);
+  };
+
+  const handleFreeformPhotoFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (onAddFreeformPhoto) {
+      await onAddFreeformPhoto(file);
+    } else {
+      const dataUrl = await readFileAsDataUrl(file);
+      const cw = canvasDims?.width || 1080;
+      const ch = canvasDims?.height || 1350;
+      const size = Math.min(380, Math.round(cw * 0.36));
+      const newLayer = {
+        id: `layer-img-${Date.now()}`,
+        type: 'image',
+        label: file.name.replace(/\.[^.]+$/, '').slice(0, 20) || 'Foto',
+        src: dataUrl,
+        shape: 'rounded',
+        objectFit: 'cover',
+        x: Math.round((cw - size) / 2),
+        y: Math.round((ch - size) / 2),
+        width: size,
+        height: size,
+        rotation: 0,
+        opacity: 1,
+        borderColor: '#00B5E2',
+        borderWidth: 4,
+        borderRadius: 28,
+        shadow: true,
+      };
+      updateLayers([...customLayers, newLayer]);
+      if (onSelectLayer) onSelectLayer(newLayer.id);
+    }
+    e.target.value = '';
+  };
+
+  const moveLayerOrder = (idx, delta) => {
+    const target = idx + delta;
+    if (target < 0 || target >= customLayers.length) return;
+    const next = [...customLayers];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    updateLayers(next);
+  };
+
+  const duplicateLayer = (layer) => {
+    const clone = {
+      ...layer,
+      id: `layer-dup-${Date.now()}`,
+      x: (layer.x || 0) + 32,
+      y: (layer.y || 0) + 32,
+    };
+    updateLayers([...customLayers, clone]);
+    if (onSelectLayer) onSelectLayer(clone.id);
+  };
+
+  const deleteLayerById = (id) => {
+    updateLayers(customLayers.filter((l) => l.id !== id));
+    if (selectedLayerId === id && onSelectLayer) onSelectLayer(null);
+  };
+
+  const updateColorOverride = (key, value) => {
+    const next = { ...colorOverrides };
+    if (!value) delete next[key];
+    else next[key] = value;
+    onChangeStyle({ ...styleConfig, colorOverrides: next });
+  };
+
   const tabItems = supportsBatchCsv
     ? [
-        { id: 'content', label: 'Contenido', icon: Layers },
-        { id: 'batch', label: 'Lote CSV', icon: FileSpreadsheet },
+        { id: 'content', label: 'Texto', icon: Layers },
+        { id: 'customize', label: 'Libre', icon: Palette },
+        { id: 'batch', label: 'CSV', icon: FileSpreadsheet },
         { id: 'media', label: 'Medios', icon: ImagePlus },
         { id: 'style', label: 'Estilo', icon: Sliders },
       ]
     : [
         { id: 'content', label: 'Contenido', icon: Layers },
+        { id: 'customize', label: 'Libre', icon: Palette },
         { id: 'media', label: 'Medios', icon: ImagePlus },
-        { id: 'style', label: 'Estilo & Guías', icon: Sliders },
+        { id: 'style', label: 'Estilo', icon: Sliders },
       ];
 
   return (
@@ -400,7 +548,7 @@ export default function SidebarEditor({
       {/* Sidebar Tabs */}
       <div
         className={`grid ${
-          supportsBatchCsv ? 'grid-cols-4' : 'grid-cols-3'
+          supportsBatchCsv ? 'grid-cols-5' : 'grid-cols-4'
         } border-b border-slate-800/90 bg-[#09162b] p-1.5 gap-1`}
       >
         {tabItems.map((t) => {
@@ -431,6 +579,568 @@ export default function SidebarEditor({
 
       {/* Scrollable Editor Body */}
       <div className="flex-1 overflow-y-auto studio-scroll p-3.5 space-y-3.5">
+        {/* ================= TAB: PERSONALIZAR LIBRE (FOTOS, TEXTOS, FORMAS, COLORES, POSICIÓN) ================= */}
+        {tab === 'customize' && (
+          <>
+            {/* Add Freeform Draggable Elements */}
+            <div className={sectionCls}>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00B5E2]">
+                  <Move size={13} /> Elementos Arrastrables en Lienzo
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {customLayers.length} {customLayers.length === 1 ? 'capa' : 'capas'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Agrega fotos extra, textos o formas y <strong>arrástralos directamente sobre el diseño</strong> (usa la esquina azul para cambiar tamaño).
+              </p>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <label className="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-gradient-to-br from-[#00629B] to-[#004A78] hover:brightness-110 text-[11px] font-bold text-white cursor-pointer shadow text-center">
+                  <ImagePlus size={15} />
+                  <span>+ Foto</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFreeformPhotoFile}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddTextLayer}
+                  className="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-gradient-to-br from-[#7B2377] to-[#591856] hover:brightness-110 text-[11px] font-bold text-white shadow"
+                >
+                  <Type size={15} />
+                  <span>+ Texto</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddShapeLayer('rect')}
+                  className="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-[#0d1d38] hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-100"
+                >
+                  <Square size={15} className="text-[#00B5E2]" />
+                  <span>+ Forma</span>
+                </button>
+              </div>
+
+              {customLayers.length > 0 && (
+                <div className="space-y-1.5 pt-1 max-h-44 overflow-y-auto studio-scroll pr-1">
+                  {customLayers.map((layer, idx) => {
+                    const isSel = selectedLayerId === layer.id;
+                    return (
+                      <div
+                        key={layer.id}
+                        onClick={() => onSelectLayer && onSelectLayer(layer.id)}
+                        className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer text-[11px] ${
+                          isSel
+                            ? 'bg-[#00629B]/35 border-[#00B5E2] text-white'
+                            : 'bg-[#091529] border-slate-800 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        <span className="truncate font-semibold flex-1">
+                          {layer.type === 'image' ? 'IMG' : layer.type === 'text' ? 'TXT' : 'SHP'} ·{' '}
+                          {layer.type === 'text' ? (layer.text || 'Texto').slice(0, 18) : layer.label}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => updateLayerById(layer.id, { hidden: !layer.hidden })}
+                            className="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-white"
+                            title={layer.hidden ? 'Mostrar' : 'Ocultar'}
+                          >
+                            {layer.hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveLayerOrder(idx, -1)}
+                            disabled={idx === 0}
+                            className="p-1 rounded hover:bg-slate-700 text-slate-400 disabled:opacity-30"
+                            title="Enviar atrás"
+                          >
+                            <ArrowDown size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveLayerOrder(idx, 1)}
+                            disabled={idx === customLayers.length - 1}
+                            className="p-1 rounded hover:bg-slate-700 text-slate-400 disabled:opacity-30"
+                            title="Traer adelante"
+                          >
+                            <ArrowUp size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => duplicateLayer(layer)}
+                            className="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-white"
+                            title="Duplicar"
+                          >
+                            <Copy size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteLayerById(layer.id)}
+                            className="p-1 rounded hover:bg-red-900/60 text-red-400"
+                            title="Eliminar"
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Selected Layer Inspector */}
+            {selectedLayer && (
+              <div className={`${sectionCls} border-[#00B5E2]/60`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#00B5E2]">
+                    Editando: {selectedLayer.label || selectedLayer.type}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cw = canvasDims?.width || 1080;
+                      const ch = canvasDims?.height || 1350;
+                      updateLayerById(selectedLayer.id, {
+                        x: Math.round((cw - selectedLayer.width) / 2),
+                        y: Math.round((ch - selectedLayer.height) / 2),
+                      });
+                    }}
+                    className="text-[10.5px] font-semibold text-[#9BE9FF] hover:underline"
+                  >
+                    Centrar
+                  </button>
+                </div>
+
+                {selectedLayer.type === 'text' && (
+                  <>
+                    <Field label="Contenido del texto">
+                      <textarea
+                        rows={2}
+                        className={inputCls}
+                        value={selectedLayer.text || ''}
+                        onChange={(e) => updateLayerById(selectedLayer.id, { text: e.target.value })}
+                      />
+                    </Field>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Tipografía">
+                        <select
+                          className={inputCls}
+                          value={selectedLayer.fontFamily || 'sans'}
+                          onChange={(e) => updateLayerById(selectedLayer.id, { fontFamily: e.target.value })}
+                        >
+                          <option value="sans">Open Sans (Moderna)</option>
+                          <option value="serif">Libre Caslon (Gala)</option>
+                          <option value="mono">IBM Plex Mono (Tech)</option>
+                        </select>
+                      </Field>
+                      <Field label={`Tamaño (${selectedLayer.fontSize || 44}px)`}>
+                        <input
+                          type="number"
+                          min="14"
+                          max="160"
+                          className={inputCls}
+                          value={selectedLayer.fontSize || 44}
+                          onChange={(e) =>
+                            updateLayerById(selectedLayer.id, { fontSize: Math.max(12, Number(e.target.value) || 32) })
+                          }
+                        />
+                      </Field>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Color texto">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={selectedLayer.color || '#FFFFFF'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { color: e.target.value })}
+                            className="w-8 h-8 rounded border border-slate-700 bg-transparent cursor-pointer"
+                          />
+                          <input
+                            className={`${inputCls} font-mono`}
+                            value={selectedLayer.color || '#FFFFFF'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { color: e.target.value })}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Fondo etiqueta">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={
+                              selectedLayer.bgColor && selectedLayer.bgColor !== 'transparent'
+                                ? selectedLayer.bgColor
+                                : '#7B2377'
+                            }
+                            onChange={(e) => updateLayerById(selectedLayer.id, { bgColor: e.target.value })}
+                            className="w-8 h-8 rounded border border-slate-700 bg-transparent cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateLayerById(selectedLayer.id, {
+                                bgColor: selectedLayer.bgColor === 'transparent' ? '#7B2377' : 'transparent',
+                              })
+                            }
+                            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10.5px] font-semibold text-slate-200"
+                          >
+                            {selectedLayer.bgColor === 'transparent' ? 'Sin fondo' : 'Quitar fondo'}
+                          </button>
+                        </div>
+                      </Field>
+                    </div>
+                  </>
+                )}
+
+                {selectedLayer.type === 'image' && (
+                  <>
+                    <Field label="Recorte de foto">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'rect', label: 'Recto' },
+                          { id: 'rounded', label: 'Redondeado' },
+                          { id: 'circle', label: 'Circular' },
+                        ].map((sh) => (
+                          <button
+                            key={sh.id}
+                            type="button"
+                            onClick={() => updateLayerById(selectedLayer.id, { shape: sh.id })}
+                            className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
+                              (selectedLayer.shape || 'rounded') === sh.id
+                                ? 'bg-[#00629B] border-[#00B5E2] text-white'
+                                : 'bg-[#0d1b33] border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {sh.label}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Ajuste imagen">
+                        <select
+                          className={inputCls}
+                          value={selectedLayer.objectFit || 'cover'}
+                          onChange={(e) => updateLayerById(selectedLayer.id, { objectFit: e.target.value })}
+                        >
+                          <option value="cover">Llenar (Cover)</option>
+                          <option value="contain">Completa (Sin corte)</option>
+                        </select>
+                      </Field>
+                      <Field label="Borde (px / color)">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            max="20"
+                            className="w-14 rounded-lg bg-[#0d1b33] border border-slate-700 px-2 py-1.5 text-xs text-white"
+                            value={selectedLayer.borderWidth ?? 0}
+                            onChange={(e) =>
+                              updateLayerById(selectedLayer.id, { borderWidth: Math.max(0, Number(e.target.value) || 0) })
+                            }
+                          />
+                          <input
+                            type="color"
+                            value={selectedLayer.borderColor || '#00B5E2'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { borderColor: e.target.value })}
+                            className="w-8 h-8 rounded border border-slate-700 bg-transparent cursor-pointer"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+                  </>
+                )}
+
+                {selectedLayer.type === 'shape' && (
+                  <>
+                    <Field label="Tipo de forma">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: 'rect', label: 'Rectángulo' },
+                          { id: 'circle', label: 'Círculo' },
+                          { id: 'pill', label: 'Píldora' },
+                        ].map((sh) => (
+                          <button
+                            key={sh.id}
+                            type="button"
+                            onClick={() => updateLayerById(selectedLayer.id, { shape: sh.id })}
+                            className={`py-1.5 rounded-lg text-[11px] font-semibold border ${
+                              (selectedLayer.shape || 'rect') === sh.id
+                                ? 'bg-[#00629B] border-[#00B5E2] text-white'
+                                : 'bg-[#0d1b33] border-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {sh.label}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Color relleno">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={selectedLayer.fillColor || '#00629B'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { fillColor: e.target.value })}
+                            className="w-8 h-8 rounded border border-slate-700 bg-transparent cursor-pointer"
+                          />
+                          <input
+                            className={`${inputCls} font-mono`}
+                            value={selectedLayer.fillColor || '#00629B'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { fillColor: e.target.value })}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Borde (px / color)">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            max="20"
+                            className="w-14 rounded-lg bg-[#0d1b33] border border-slate-700 px-2 py-1.5 text-xs text-white"
+                            value={selectedLayer.borderWidth ?? 2}
+                            onChange={(e) =>
+                              updateLayerById(selectedLayer.id, { borderWidth: Math.max(0, Number(e.target.value) || 0) })
+                            }
+                          />
+                          <input
+                            type="color"
+                            value={selectedLayer.borderColor || '#00B5E2'}
+                            onChange={(e) => updateLayerById(selectedLayer.id, { borderColor: e.target.value })}
+                            className="w-8 h-8 rounded border border-slate-700 bg-transparent cursor-pointer"
+                          />
+                        </div>
+                      </Field>
+                    </div>
+                  </>
+                )}
+
+                {/* Shared Geometry Controls (X, Y, W, H, Rotation, Opacity) */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  <Field label="X">
+                    <input
+                      type="number"
+                      className={`${inputCls} px-2`}
+                      value={selectedLayer.x}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { x: Number(e.target.value) || 0 })}
+                    />
+                  </Field>
+                  <Field label="Y">
+                    <input
+                      type="number"
+                      className={`${inputCls} px-2`}
+                      value={selectedLayer.y}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { y: Number(e.target.value) || 0 })}
+                    />
+                  </Field>
+                  <Field label="Ancho">
+                    <input
+                      type="number"
+                      className={`${inputCls} px-2`}
+                      value={selectedLayer.width}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { width: Math.max(30, Number(e.target.value) || 100) })}
+                    />
+                  </Field>
+                  <Field label="Alto">
+                    <input
+                      type="number"
+                      className={`${inputCls} px-2`}
+                      value={selectedLayer.height}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { height: Math.max(20, Number(e.target.value) || 80) })}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label={`Rotación (${selectedLayer.rotation || 0}°)`}>
+                    <input
+                      type="range"
+                      min="-180"
+                      max="180"
+                      step="1"
+                      value={selectedLayer.rotation || 0}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { rotation: Number(e.target.value) })}
+                      className="w-full accent-[#00B5E2]"
+                    />
+                  </Field>
+                  <Field label={`Opacidad (${Math.round((selectedLayer.opacity ?? 1) * 100)}%)`}>
+                    <input
+                      type="range"
+                      min="0.1"
+                      max="1"
+                      step="0.05"
+                      value={selectedLayer.opacity ?? 1}
+                      onChange={(e) => updateLayerById(selectedLayer.id, { opacity: Number(e.target.value) })}
+                      className="w-full accent-[#7B2377]"
+                    />
+                  </Field>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selectedLayer.shadow)}
+                    onChange={(e) => updateLayerById(selectedLayer.id, { shadow: e.target.checked })}
+                    className="accent-[#00B5E2]"
+                  />
+                  Sombra con profundidad
+                </label>
+              </div>
+            )}
+
+            {/* Manual Color Customizer */}
+            <div className={sectionCls}>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C96BC5]">
+                  <Palette size={13} /> Colores Manuales
+                </span>
+                {Object.keys(colorOverrides).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeStyle({ ...styleConfig, colorOverrides: {} })}
+                    className="text-[10.5px] text-slate-400 hover:text-white underline"
+                  >
+                    Restablecer IEEE
+                  </button>
+                )}
+              </div>
+
+              {/* 6 Curated Quick Palettes */}
+              <div className="grid grid-cols-2 gap-1.5">
+                {COLOR_PRESET_PALETTES.map((pal) => (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    onClick={() => onChangeStyle({ ...styleConfig, colorOverrides: { ...pal.overrides } })}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#091529] hover:bg-slate-800 border border-slate-800 hover:border-slate-600 text-[11px] font-semibold text-slate-200"
+                  >
+                    <span className="truncate">{pal.label}</span>
+                    <span className="flex items-center gap-0.5 shrink-0">
+                      {pal.swatches.slice(0, 3).map((hex, i) => (
+                        <span
+                          key={i}
+                          className="w-2.5 h-2.5 rounded-full border border-white/25"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Individual Free Color Pickers */}
+              <div className="space-y-2 pt-1">
+                {[
+                  { key: 'bgCanvas', label: 'Fondo principal', fallback: theme.bgCanvas },
+                  { key: 'accentPrimary', label: 'Acento primario', fallback: theme.accentPrimary },
+                  { key: 'accentSecondary', label: 'Acento secundario', fallback: theme.accentEmbs },
+                  { key: 'textPrimary', label: 'Color titulares', fallback: theme.textPrimary },
+                  { key: 'surfaceTint', label: 'Color tarjetas', fallback: theme.isDark ? '#0B1F3D' : '#FFFFFF' },
+                ].map((item) => {
+                  const val = colorOverrides[item.key] || '';
+                  return (
+                    <div key={item.key} className="flex items-center justify-between gap-2 bg-[#091529] px-2.5 py-1.5 rounded-lg border border-slate-800">
+                      <span className="text-[11px] font-medium text-slate-300">{item.label}</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={val || (item.fallback?.startsWith('#') ? item.fallback : '#00629B')}
+                          onChange={(e) => updateColorOverride(item.key, e.target.value)}
+                          className="w-7 h-7 rounded border border-slate-700 bg-transparent cursor-pointer"
+                        />
+                        <span className="font-mono text-[10.5px] text-slate-400 w-16">
+                          {val || 'Auto'}
+                        </span>
+                        {val && (
+                          <button
+                            type="button"
+                            onClick={() => updateColorOverride(item.key, '')}
+                            className="text-slate-500 hover:text-red-400 text-xs px-1"
+                            title="Volver a automático"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Move / Scale Base Template Content */}
+            <div className={sectionCls}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Posición del Diseño Base
+                </span>
+                {(layoutShift.x !== 0 || layoutShift.y !== 0 || (layoutShift.scale ?? 1) !== 1) && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeStyle({ ...styleConfig, layoutShift: { x: 0, y: 0, scale: 1 } })}
+                    className="text-[10.5px] text-[#00B5E2] hover:underline"
+                  >
+                    Centrar
+                  </button>
+                )}
+              </div>
+              <Field label={`Desplazar horizontal (${layoutShift.x || 0} px)`}>
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  step="2"
+                  value={layoutShift.x || 0}
+                  onChange={(e) =>
+                    onChangeStyle({
+                      ...styleConfig,
+                      layoutShift: { ...layoutShift, x: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-[#00B5E2]"
+                />
+              </Field>
+              <Field label={`Desplazar vertical (${layoutShift.y || 0} px)`}>
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  step="2"
+                  value={layoutShift.y || 0}
+                  onChange={(e) =>
+                    onChangeStyle({
+                      ...styleConfig,
+                      layoutShift: { ...layoutShift, y: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-[#00B5E2]"
+                />
+              </Field>
+              <Field label={`Escala del contenido (${Math.round((layoutShift.scale ?? 1) * 100)}%)`}>
+                <input
+                  type="range"
+                  min="0.75"
+                  max="1.2"
+                  step="0.01"
+                  value={layoutShift.scale ?? 1}
+                  onChange={(e) =>
+                    onChangeStyle({
+                      ...styleConfig,
+                      layoutShift: { ...layoutShift, scale: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-[#7B2377]"
+                />
+              </Field>
+            </div>
+          </>
+        )}
+
         {/* ================= TAB: LOTE CSV (CERTIFICADOS Y CREDENCIALES) ================= */}
         {tab === 'batch' && supportsBatchCsv && (
           <>
@@ -2959,14 +3669,14 @@ export default function SidebarEditor({
         {/* ================= TAB 3: ESTILO & GUÍAS ================= */}
         {tab === 'style' && (
           <>
-            {/* 3 COMPLETELY DISTINCT DESIGN STYLES */}
+            {/* 8 COMPLETELY DISTINCT DESIGN STYLES */}
             <div className={sectionCls}>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#00B5E2]">
-                  Diseño Visual (3 estilos distintos)
+                  Diseño Visual ({DESIGN_STYLES.length} estilos distintos)
                 </span>
               </div>
-              <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {DESIGN_STYLES.map((ds, idx) => {
                   const active = (styleConfig.designStyle || 'cinematic') === ds.id;
                   return (
@@ -2974,16 +3684,17 @@ export default function SidebarEditor({
                       key={ds.id}
                       type="button"
                       onClick={() => onChangeStyle({ ...styleConfig, designStyle: ds.id })}
-                      className={`w-full text-left px-3 py-2 rounded-lg border transition-all ${
+                      title={ds.shortDesc}
+                      className={`w-full text-left px-2.5 py-2 rounded-lg border transition-all ${
                         active
                           ? 'bg-gradient-to-r from-[#00629B] to-[#7B2377] border-[#00B5E2] text-white shadow'
                           : 'bg-[#0d1b33] border-slate-800 text-slate-300 hover:border-slate-600'
                       }`}
                     >
-                      <div className="text-xs font-bold">
+                      <div className="text-[11px] font-bold truncate">
                         {idx + 1}. {ds.label}
                       </div>
-                      <div className={`text-[10px] ${active ? 'text-white/85' : 'text-slate-400'}`}>
+                      <div className={`text-[9.5px] leading-tight mt-0.5 line-clamp-2 ${active ? 'text-white/85' : 'text-slate-400'}`}>
                         {ds.shortDesc}
                       </div>
                     </button>

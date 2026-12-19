@@ -35,11 +35,12 @@ import {
   SOCIAL_FORMATS,
   TEMPLATE_CATALOG,
   VIDEO_OVERLAY_FORMATS,
+  applyDesignStyleAndColors,
   getThemeTokens,
 } from './brand/theme';
 import { DEFAULT_TEMPLATE_DATA } from './brand/defaultData';
 import { INITIAL_CALENDAR_2027 } from './brand/calendar2027';
-import { DESIGN_STYLES } from './brand/DynamicVisuals';
+import { DESIGN_STYLES, DesignStyleOverlay, resolveBaseLayout } from './brand/DynamicVisuals';
 import {
   mapBadgeCsvRow,
   mapCertificateCsvRow,
@@ -50,9 +51,11 @@ import SidebarEditor from './components/SidebarEditor';
 import EditorialCalendar from './components/EditorialCalendar';
 import CloudAuthModal from './components/CloudAuthModal';
 import QuickGuideModal from './components/QuickGuideModal';
+import FreeformLayersOverlay from './components/FreeformLayersOverlay';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import {
   buildMediaPatchFromRows,
+  compressImageForUpload,
   deleteCloudCalendarEvent,
   deleteCloudPreset,
   deleteSharedMediaSlot,
@@ -60,6 +63,7 @@ import {
   fetchCloudMediaRows,
   fetchCloudPresets,
   fetchStudioSettings,
+  uploadFreeformImageFile,
   uploadSharedMediaFile,
   upsertCloudCalendarBatch,
   upsertCloudCalendarEvent,
@@ -286,6 +290,7 @@ export default function App() {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [cloudCalendarCount, setCloudCalendarCount] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [selectedLayerId, setSelectedLayerId] = useState(null);
 
   const [carouselSlideOverride, setCarouselSlideOverride] = useState(null);
   const [highlightIdxOverride, setHighlightIdxOverride] = useState(null);
@@ -636,33 +641,20 @@ export default function App() {
     showSafeZones: false,
   };
 
-  const theme = useMemo(() => getThemeTokens(themeMode, crispMode), [themeMode, crispMode]);
+  const rawDesignStyle = activeStyle.designStyle || activeTemplate.defaultDesignStyle || 'cinematic';
+  const baseLayoutStyle = resolveBaseLayout(rawDesignStyle);
+
+  const theme = useMemo(
+    () =>
+      applyDesignStyleAndColors(
+        getThemeTokens(themeMode, crispMode),
+        rawDesignStyle,
+        activeStyle.colorOverrides
+      ),
+    [themeMode, crispMode, rawDesignStyle, activeStyle.colorOverrides]
+  );
 
   const batchMappedItems = useMemo(() => {
-    if (activeTemplate.id === 'doc-sponsor-dossier') {
-      const paper = PAPER_FORMATS_PORTRAIT[activeStyle.formatId] || PAPER_FORMATS_PORTRAIT.carta;
-      const scaleToMm = (paper.mmWidth * 3.7795275591) / paper.width;
-      return (
-        <div className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
-          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left' }}>
-            <SponsorDossierTemplate
-              data={activeData}
-              theme={getThemeTokens('light', crispMode)}
-              width={paper.width}
-              height={paper.height}
-              motif={activeStyle.motif}
-              seed={activeStyle.seed}
-              opacity={activeStyle.opacity}
-              designStyle={activeStyle.designStyle || 'cinematic'}
-              artworkId={activeStyle.artworkId || 'dna-glass'}
-              media={media}
-              uid="print-spon"
-            />
-          </div>
-        </div>
-      );
-    }
-
     if (activeTemplate.id === 'doc-certificate') {
       const rows = parseCsvRecords(activeData.batchCsvText || '');
       return rows.map((r, i) => mapCertificateCsvRow(r, activeData, i));
@@ -789,6 +781,7 @@ export default function App() {
 
   const handleSelectCategory = (catId) => {
     setActiveCategory(catId);
+    setSelectedLayerId(null);
     if (catId === 'calendar') return;
     const first = TEMPLATE_CATALOG.find((t) => t.category === catId);
     if (first) {
@@ -800,6 +793,7 @@ export default function App() {
 
   const handleSelectTemplate = (tpl) => {
     setActiveTemplateId(tpl.id);
+    setSelectedLayerId(null);
     setThemeMode(tpl.defaultMode);
     setZoomMode('fit');
   };
@@ -810,6 +804,83 @@ export default function App() {
 
   const handleChangeStyle = (nextStyle) => {
     setStyleConfigMap((prev) => ({ ...prev, [activeTemplate.id]: nextStyle }));
+  };
+
+  const handleUpdateFreeformLayer = useCallback(
+    (layerId, updates) => {
+      setStyleConfigMap((prev) => {
+        const cur = prev[activeTemplate.id] || {};
+        const layers = (cur.layers || []).map((l) => (l.id === layerId ? { ...l, ...updates } : l));
+        return { ...prev, [activeTemplate.id]: { ...cur, layers } };
+      });
+    },
+    [activeTemplate.id]
+  );
+
+  const handleDeleteFreeformLayer = useCallback(
+    (layerId) => {
+      setStyleConfigMap((prev) => {
+        const cur = prev[activeTemplate.id] || {};
+        const layers = (cur.layers || []).filter((l) => l.id !== layerId);
+        return { ...prev, [activeTemplate.id]: { ...cur, layers } };
+      });
+      setSelectedLayerId((cur) => (cur === layerId ? null : cur));
+    },
+    [activeTemplate.id]
+  );
+
+  const handleAddFreeformPhoto = async (file) => {
+    if (!file) return;
+    let srcUrl = null;
+    try {
+      const compressed = await compressImageForUpload(file, 'photo');
+      if (cloudUser && supabase) {
+        setExportStatus('Subiendo foto libre a la nube...');
+        const { url, error } = await uploadFreeformImageFile(compressed);
+        if (!error && url) {
+          srcUrl = url;
+          setExportStatus('Foto libre agregada (guardada en la nube)');
+          setTimeout(() => setExportStatus(''), 2600);
+        }
+      }
+      if (!srcUrl) {
+        srcUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(compressed);
+        });
+      }
+    } catch {
+      return;
+    }
+
+    const cw = canvasDims.width;
+    const ch = canvasDims.height;
+    const size = Math.min(400, Math.round(cw * 0.36));
+    const newLayer = {
+      id: `layer-img-${Date.now()}`,
+      type: 'image',
+      label: file.name.replace(/\.[^.]+$/, '').slice(0, 20) || 'Foto',
+      src: srcUrl,
+      shape: 'rounded',
+      objectFit: 'cover',
+      x: Math.round((cw - size) / 2),
+      y: Math.round((ch - size) / 2),
+      width: size,
+      height: size,
+      rotation: 0,
+      opacity: 1,
+      borderColor: theme.accentPrimary || '#00B5E2',
+      borderWidth: 4,
+      borderRadius: 28,
+      shadow: true,
+    };
+    handleChangeStyle({
+      ...activeStyle,
+      layers: [...(activeStyle.layers || []), newLayer],
+    });
+    setSelectedLayerId(newLayer.id);
   };
 
   // Calendar 2027 handlers (auto-sync to Supabase when Directiva is signed in)
@@ -1015,6 +1086,11 @@ export default function App() {
     (uidPrefix, slideIdxOverride = null, dataOverride = null) => {
       const renderData = dataOverride || effectivePreviewData;
       const isPreview = uidPrefix === 'preview';
+      const effectiveArtIntensity =
+        rawDesignStyle === 'minimal-swiss'
+          ? Math.min(activeStyle.artworkIntensity ?? 0.72, 0.22)
+          : activeStyle.artworkIntensity ?? 0.72;
+
       const commonProps = {
         data: renderData,
         theme,
@@ -1023,63 +1099,80 @@ export default function App() {
         motif: activeStyle.motif,
         seed: activeStyle.seed,
         opacity: activeStyle.opacity,
-        designStyle: activeStyle.designStyle || 'cinematic',
+        designStyle: baseLayoutStyle,
         artworkId: activeStyle.artworkId || activeTemplate.defaultArtwork || 'dna-glass',
-        artworkIntensity: activeStyle.artworkIntensity ?? 0.72,
+        artworkIntensity: effectiveArtIntensity,
         animate: isPreview && motionEnabled,
         media,
         uid: `${uidPrefix}-${activeTemplate.id}`,
       };
 
+      let baseContent = null;
       switch (activeTemplate.id) {
         case 'social-event':
-          return <EventTemplate {...commonProps} />;
+          baseContent = <EventTemplate {...commonProps} />;
+          break;
         case 'social-speaker':
-          return <SpeakerTemplate {...commonProps} />;
+          baseContent = <SpeakerTemplate {...commonProps} />;
+          break;
         case 'social-board':
-          return <BoardTemplate {...commonProps} />;
+          baseContent = <BoardTemplate {...commonProps} />;
+          break;
         case 'social-carousel':
-          return <CarouselTemplate {...commonProps} slideIndexOverride={slideIdxOverride} />;
+          baseContent = <CarouselTemplate {...commonProps} slideIndexOverride={slideIdxOverride} />;
+          break;
         case 'social-fb-cover':
-          return <FbCoverTemplate {...commonProps} />;
+          baseContent = <FbCoverTemplate {...commonProps} />;
+          break;
         case 'social-highlights-vcard':
-          return (
+          baseContent = (
             <HighlightsVcardTemplate
               {...commonProps}
               highlightIndexOverride={uidPrefix === 'export' ? highlightIdxOverride : null}
             />
           );
+          break;
         case 'video-youtube':
-          return <YoutubeThumbTemplate {...commonProps} />;
+          baseContent = <YoutubeThumbTemplate {...commonProps} />;
+          break;
         case 'video-lower-third':
-          return <LowerThirdTemplate {...commonProps} />;
+          baseContent = <LowerThirdTemplate {...commonProps} />;
+          break;
         case 'video-overlay':
-          return <VideoOverlayTemplate {...commonProps} />;
+          baseContent = <VideoOverlayTemplate {...commonProps} />;
+          break;
         case 'video-screen':
-          return <StreamScreenTemplate {...commonProps} />;
+          baseContent = <StreamScreenTemplate {...commonProps} />;
+          break;
         case 'doc-letterhead':
-          return <LetterheadTemplate {...commonProps} />;
+          baseContent = <LetterheadTemplate {...commonProps} />;
+          break;
         case 'doc-certificate':
-          return <CertificateTemplate {...commonProps} />;
+          baseContent = <CertificateTemplate {...commonProps} />;
+          break;
         case 'doc-email-signature':
-          return <EmailSignatureTemplate {...commonProps} />;
+          baseContent = <EmailSignatureTemplate {...commonProps} />;
+          break;
         case 'doc-office-kit':
-          return (
+          baseContent = (
             <OfficeSlideMaster
               mode={themeMode}
               motif={activeStyle.motif}
               seed={activeStyle.seed}
-              designStyle={activeStyle.designStyle || 'cinematic'}
+              designStyle={baseLayoutStyle}
               artworkId={activeStyle.artworkId || 'bio-lab'}
               customArtworkUrl={media?.customArtwork}
               footerLabel={renderData.footerLabel}
               uid={`${uidPrefix}-office-slide`}
             />
           );
+          break;
         case 'doc-sponsor-dossier':
-          return <SponsorDossierTemplate {...commonProps} />;
+          baseContent = <SponsorDossierTemplate {...commonProps} />;
+          break;
         case 'event-schedule':
-          return <ScheduleTemplate {...commonProps} />;
+          baseContent = <ScheduleTemplate {...commonProps} />;
+          break;
         case 'event-badge': {
           const badgeSpec = canvasDims.badgeSpec || BADGE_SIZES['90x125'];
           const paperSpec = canvasDims.paperSpec || PAPER_FORMATS_PORTRAIT.carta;
@@ -1087,7 +1180,7 @@ export default function App() {
             const sheetSlice = isBatchPreviewActive
               ? batchMappedItems.slice(badgeBatchPageIndex * 4, badgeBatchPageIndex * 4 + 4)
               : null;
-            return (
+            baseContent = (
               <BadgeSheetImposition
                 data={renderData}
                 items={sheetSlice}
@@ -1099,25 +1192,82 @@ export default function App() {
                 motif={activeStyle.motif}
                 seed={activeStyle.seed}
                 opacity={activeStyle.opacity}
-                designStyle={activeStyle.designStyle || 'cinematic'}
+                designStyle={baseLayoutStyle}
                 artworkId={activeStyle.artworkId || 'dna-glass'}
                 media={media}
                 uid={`${uidPrefix}-sheet-${badgeBatchPageIndex}`}
               />
             );
+          } else {
+            baseContent = (
+              <BadgeCard
+                {...commonProps}
+                width={badgeSpec.width}
+                height={badgeSpec.height}
+                lanyardPx={badgeSpec.lanyardPx}
+              />
+            );
           }
-          return (
-            <BadgeCard
-              {...commonProps}
-              width={badgeSpec.width}
-              height={badgeSpec.height}
-              lanyardPx={badgeSpec.lanyardPx}
-            />
-          );
+          break;
         }
         default:
           return null;
       }
+
+      const shift = activeStyle.layoutShift || { x: 0, y: 0, scale: 1 };
+      const hasShift = (shift.x || 0) !== 0 || (shift.y || 0) !== 0 || (shift.scale ?? 1) !== 1;
+      const isBadgeSheet = activeTemplate.id === 'event-badge' && !dataOverride && activeData.viewMode === 'sheet';
+
+      return (
+        <div
+          style={{
+            position: 'relative',
+            width: canvasDims.width,
+            height: canvasDims.height,
+            overflow: 'hidden',
+            backgroundColor: isTransparentPiece ? 'transparent' : theme.bgCanvas,
+          }}
+        >
+          <div
+            style={
+              hasShift && !isBadgeSheet
+                ? {
+                    width: '100%',
+                    height: '100%',
+                    transform: `translate(${shift.x || 0}px, ${shift.y || 0}px) scale(${shift.scale ?? 1})`,
+                    transformOrigin: 'center center',
+                  }
+                : { width: '100%', height: '100%' }
+            }
+          >
+            {baseContent}
+          </div>
+
+          {!isBadgeSheet && (
+            <DesignStyleOverlay
+              designStyle={rawDesignStyle}
+              theme={theme}
+              width={canvasDims.width}
+              height={canvasDims.height}
+              transparent={isTransparentPiece}
+            />
+          )}
+
+          {!isBadgeSheet && (
+            <FreeformLayersOverlay
+              layers={activeStyle.layers || []}
+              selectedLayerId={isPreview ? selectedLayerId : null}
+              onSelectLayer={setSelectedLayerId}
+              onUpdateLayer={handleUpdateFreeformLayer}
+              onDeleteLayer={handleDeleteFreeformLayer}
+              displayScale={displayScale}
+              canvasWidth={canvasDims.width}
+              canvasHeight={canvasDims.height}
+              interactive={isPreview}
+            />
+          )}
+        </div>
+      );
     },
     [
       effectivePreviewData,
@@ -1128,6 +1278,9 @@ export default function App() {
       badgeBatchTotalPages,
       theme,
       themeMode,
+      rawDesignStyle,
+      baseLayoutStyle,
+      isTransparentPiece,
       canvasDims,
       activeStyle,
       activeTemplate.defaultArtwork,
@@ -1135,6 +1288,10 @@ export default function App() {
       media,
       activeTemplate.id,
       highlightIdxOverride,
+      selectedLayerId,
+      handleUpdateFreeformLayer,
+      handleDeleteFreeformLayer,
+      displayScale,
     ]
   );
 
@@ -1502,25 +1659,33 @@ export default function App() {
   };
 
   const renderPrintContent = () => {
+    const printTheme = applyDesignStyleAndColors(
+      getThemeTokens('light', crispMode),
+      rawDesignStyle,
+      activeStyle.colorOverrides
+    );
+
     if (activeTemplate.id === 'doc-letterhead') {
       const paper = PAPER_FORMATS_PORTRAIT[activeStyle.formatId] || PAPER_FORMATS_PORTRAIT.carta;
       const scaleToMm = (paper.mmWidth * 3.7795275591) / paper.width;
       return (
-        <div className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
-          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left' }}>
+        <div className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: printTheme.bgCanvas }}>
+          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left', position: 'relative' }}>
             <LetterheadTemplate
               data={activeData}
-              theme={getThemeTokens('light', crispMode)}
+              theme={printTheme}
               width={paper.width}
               height={paper.height}
               motif={activeStyle.motif}
               seed={activeStyle.seed}
               opacity={activeStyle.opacity}
-              designStyle={activeStyle.designStyle || 'editorial'}
+              designStyle={baseLayoutStyle}
               artworkId={activeStyle.artworkId || 'dna-glass'}
               media={media}
               uid="print-ltr"
             />
+            <DesignStyleOverlay designStyle={rawDesignStyle} theme={printTheme} width={paper.width} height={paper.height} />
+            <FreeformLayersOverlay layers={activeStyle.layers || []} canvasWidth={paper.width} canvasHeight={paper.height} interactive={false} />
           </div>
         </div>
       );
@@ -1530,21 +1695,23 @@ export default function App() {
       const paper = PAPER_FORMATS_PORTRAIT[activeStyle.formatId] || PAPER_FORMATS_PORTRAIT.carta;
       const scaleToMm = (paper.mmWidth * 3.7795275591) / paper.width;
       return (
-        <div className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
-          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left' }}>
+        <div className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: printTheme.bgCanvas }}>
+          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left', position: 'relative' }}>
             <SponsorDossierTemplate
               data={activeData}
-              theme={getThemeTokens('light', crispMode)}
+              theme={printTheme}
               width={paper.width}
               height={paper.height}
               motif={activeStyle.motif}
               seed={activeStyle.seed}
               opacity={activeStyle.opacity}
-              designStyle={activeStyle.designStyle || 'cinematic'}
+              designStyle={baseLayoutStyle}
               artworkId={activeStyle.artworkId || 'dna-glass'}
               media={media}
               uid="print-spon"
             />
+            <DesignStyleOverlay designStyle={rawDesignStyle} theme={printTheme} width={paper.width} height={paper.height} />
+            <FreeformLayersOverlay layers={activeStyle.layers || []} canvasWidth={paper.width} canvasHeight={paper.height} interactive={false} />
           </div>
         </div>
       );
@@ -1561,22 +1728,24 @@ export default function App() {
             : [activeData];
 
       return certList.map((certItem, idx) => (
-        <div key={idx} className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
-          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left' }}>
+        <div key={idx} className="print-page-sheet" style={{ width: `${paper.mmWidth}mm`, height: `${paper.mmHeight}mm`, overflow: 'hidden', backgroundColor: printTheme.bgCanvas }}>
+          <div style={{ width: paper.width, height: paper.height, transform: `scale(${scaleToMm})`, transformOrigin: 'top left', position: 'relative' }}>
             <CertificateTemplate
               data={certItem}
-              theme={getThemeTokens('light', crispMode)}
+              theme={printTheme}
               width={paper.width}
               height={paper.height}
               motif={activeStyle.motif}
               seed={activeStyle.seed}
               opacity={activeStyle.opacity}
-              designStyle={activeStyle.designStyle || 'cinematic'}
+              designStyle={baseLayoutStyle}
               artworkId={activeStyle.artworkId || 'dna-glass'}
               animate={false}
               media={media}
               uid={`print-cert-${idx}`}
             />
+            <DesignStyleOverlay designStyle={rawDesignStyle} theme={printTheme} width={paper.width} height={paper.height} />
+            <FreeformLayersOverlay layers={activeStyle.layers || []} canvasWidth={paper.width} canvasHeight={paper.height} interactive={false} />
           </div>
         </div>
       ));
@@ -1882,21 +2051,21 @@ export default function App() {
                 })}
               </div>
 
-              {/* 1-CLICK 3 DISTINCT DESIGN OPTIONS SWITCHER */}
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center gap-1 bg-[#061124] p-1 rounded-xl border border-slate-800">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-2 hidden xl:inline">
-                    Diseño:
+              {/* 1-CLICK 8 DISTINCT DESIGN OPTIONS SWITCHER */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-1 bg-[#061124] p-1 rounded-xl border border-slate-800 overflow-x-auto studio-scroll max-w-[740px]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-1.5 shrink-0 hidden 2xl:inline">
+                    Diseño (8):
                   </span>
                   {DESIGN_STYLES.map((ds, idx) => {
-                    const isAct = (activeStyle.designStyle || 'cinematic') === ds.id;
+                    const isAct = rawDesignStyle === ds.id;
                     return (
                       <button
                         key={ds.id}
                         type="button"
                         onClick={() => handleChangeStyle({ ...activeStyle, designStyle: ds.id })}
                         title={ds.shortDesc}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                        className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-all shrink-0 ${
                           isAct
                             ? 'bg-gradient-to-r from-[#00629B] to-[#7B2377] text-white shadow'
                             : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
@@ -1909,7 +2078,7 @@ export default function App() {
                 </div>
 
                 {exportStatus && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00843D]/25 border border-[#00843D]/60 text-[11px] font-semibold text-emerald-200 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00843D]/25 border border-[#00843D]/60 text-[11px] font-semibold text-emerald-200 whitespace-nowrap shrink-0">
                     <Check size={12} /> {exportStatus}
                   </span>
                 )}
@@ -1945,6 +2114,10 @@ export default function App() {
                   onUploadCloudMedia={handleUploadCloudMedia}
                   onDeleteCloudMedia={handleDeleteCloudMedia}
                   onSaveTemplateDefaultsToCloud={handleSaveTemplateDefaultsToCloud}
+                  canvasDims={canvasDims}
+                  selectedLayerId={selectedLayerId}
+                  onSelectLayer={setSelectedLayerId}
+                  onAddFreeformPhoto={handleAddFreeformPhoto}
                   isExporting={isExporting}
                   theme={theme}
                 />
@@ -1957,6 +2130,7 @@ export default function App() {
                     motionEnabled ? 'studio-motion-on' : ''
                   }`}
                   ref={stageRef}
+                  onClick={() => setSelectedLayerId(null)}
                   style={{
                     backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
                     backgroundSize: '22px 22px',

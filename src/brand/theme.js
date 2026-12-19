@@ -233,6 +233,231 @@ export function getThemeTokens(mode = 'dark', crispMode = true) {
   };
 }
 
+export const COLOR_PRESET_PALETTES = [
+  {
+    id: 'ieee-official',
+    label: 'EMBS Oficial',
+    swatches: ['#051124', '#00629B', '#7B2377', '#00B5E2'],
+    overrides: {},
+  },
+  {
+    id: 'cyber-cyan',
+    label: 'Telemetría Cian',
+    swatches: ['#030A18', '#00E5FF', '#00629B', '#FFFFFF'],
+    overrides: {
+      bgCanvas: '#030A18',
+      accentPrimary: '#00E5FF',
+      accentSecondary: '#009CA6',
+    },
+  },
+  {
+    id: 'gala-gold',
+    label: 'Gala Dorada',
+    swatches: ['#041229', '#FFA300', '#00629B', '#FFF8E6'],
+    overrides: {
+      bgCanvas: '#041229',
+      accentPrimary: '#FFA300',
+      accentSecondary: '#C47600',
+    },
+  },
+  {
+    id: 'clinical-teal',
+    label: 'Clínico Turquesa',
+    swatches: ['#041C24', '#00C2CB', '#007377', '#E6FBFC'],
+    overrides: {
+      bgCanvas: '#041C24',
+      accentPrimary: '#00C2CB',
+      accentSecondary: '#007377',
+    },
+  },
+  {
+    id: 'andes-emerald',
+    label: 'Bio Esmeralda',
+    swatches: ['#041B15', '#10B981', '#00843D', '#ECFDF5'],
+    overrides: {
+      bgCanvas: '#041B15',
+      accentPrimary: '#10B981',
+      accentSecondary: '#00843D',
+    },
+  },
+  {
+    id: 'crimson-cardio',
+    label: 'Cardio Carmesí',
+    swatches: ['#1A0610', '#F43F5E', '#BA0C2F', '#FFF1F2'],
+    overrides: {
+      bgCanvas: '#1A0610',
+      accentPrimary: '#F43F5E',
+      accentSecondary: '#BA0C2F',
+    },
+  },
+];
+
+function hexToRgba(hex, alpha = 1) {
+  if (!hex || typeof hex !== 'string') return `rgba(0, 98, 155, ${alpha})`;
+  const clean = hex.replace('#', '').trim();
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (full.length !== 6) return `rgba(0, 98, 155, ${alpha})`;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
+ * Applies one of the 8 Design Styles' signature visual tokens PLUS any user manual color overrides.
+ */
+export function applyDesignStyleAndColors(baseTheme, designStyle = 'cinematic', colorOverrides = {}) {
+  const t = { ...baseTheme, designStyle };
+  const isDark = t.isDark;
+
+  // 1. Style-specific visual token transformations for the 5 new styles
+  if (designStyle === 'neon-cyber') {
+    if (isDark) {
+      t.bgCanvas = '#030816';
+      t.bgCanvasGradient =
+        'radial-gradient(circle at 85% 15%, rgba(224, 64, 251, 0.34) 0%, rgba(0, 229, 255, 0.22) 42%, rgba(3, 8, 22, 0) 74%), linear-gradient(150deg, #040B1E 0%, #020612 60%, #0D0620 100%)';
+      t.accentPrimary = '#00E5FF';
+      t.accentSignal = '#00E5FF';
+      t.accentEmbsText = '#F07BFF';
+      t.borderStrong = 'rgba(0, 229, 255, 0.85)';
+      t.borderPurple = 'rgba(240, 123, 255, 0.78)';
+      t.bgSurface = 'rgba(6, 15, 38, 0.92)';
+      t.bgElevated = 'rgba(10, 24, 58, 0.94)';
+      t.motifColorPrimary = '#00E5FF';
+      t.motifColorSecondary = '#E040FB';
+    } else {
+      t.bgCanvas = '#F6FAFF';
+      t.bgCanvasGradient = 'linear-gradient(145deg, #FFFFFF 0%, #EDF5FF 55%, #F8EEFF 100%)';
+      t.accentPrimary = '#0077C8';
+      t.accentEmbsText = '#A21CAF';
+      t.borderStrong = '#0096D6';
+    }
+  } else if (designStyle === 'minimal-swiss') {
+    if (isDark) {
+      t.bgCanvas = '#0B1220';
+      t.bgCanvasGradient = 'linear-gradient(180deg, #0F172A 0%, #0B1220 100%)';
+      t.bgSurface = 'rgba(15, 23, 42, 0.96)';
+      t.bgElevated = 'rgba(22, 33, 56, 0.96)';
+      t.borderSubtle = 'rgba(226, 232, 240, 0.22)';
+      t.accentPrimary = '#38BDF8';
+      t.accentEmbsText = '#E2E8F0';
+    } else {
+      t.bgCanvas = '#FFFFFF';
+      t.bgCanvasGradient = 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)';
+      t.bgSurface = '#FFFFFF';
+      t.bgElevated = '#F8FAFC';
+      t.borderSubtle = '#CBD5E1';
+      t.textPrimary = '#0F172A';
+    }
+  } else if (designStyle === 'glass-aurora') {
+    if (isDark) {
+      t.bgCanvas = '#07132B';
+      t.bgCanvasGradient =
+        'radial-gradient(circle at 18% 18%, rgba(0, 181, 226, 0.38) 0%, rgba(0, 181, 226, 0) 52%), radial-gradient(circle at 84% 24%, rgba(168, 85, 247, 0.36) 0%, rgba(123, 35, 119, 0) 54%), radial-gradient(circle at 52% 88%, rgba(0, 156, 166, 0.30) 0%, rgba(5, 17, 36, 0) 60%), linear-gradient(155deg, #091B3A 0%, #081228 55%, #160D2E 100%)';
+      t.accentPrimary = '#5CE1E6';
+      t.accentEmbsText = '#E9A8F5';
+      t.borderSubtle = 'rgba(255, 255, 255, 0.26)';
+      t.bgSurface = 'rgba(255, 255, 255, 0.09)';
+      t.bgElevated = 'rgba(255, 255, 255, 0.14)';
+    } else {
+      t.bgCanvas = '#F6F8FF';
+      t.bgCanvasGradient =
+        'radial-gradient(circle at 15% 15%, rgba(185, 230, 253, 0.72) 0%, transparent 52%), radial-gradient(circle at 86% 20%, rgba(245, 208, 254, 0.65) 0%, transparent 52%), radial-gradient(circle at 50% 90%, rgba(204, 251, 241, 0.6) 0%, transparent 55%), linear-gradient(155deg, #FFFFFF 0%, #F4F7FF 100%)';
+      t.accentPrimary = '#00629B';
+      t.accentEmbsText = '#7B2377';
+    }
+  } else if (designStyle === 'academic-gold') {
+    if (isDark) {
+      t.bgCanvas = '#041229';
+      t.bgCanvasGradient =
+        'radial-gradient(circle at 50% 18%, rgba(255, 163, 0, 0.20) 0%, rgba(0, 40, 85, 0) 62%), linear-gradient(160deg, #061A3A 0%, #041229 58%, #020A18 100%)';
+      t.accentPrimary = '#FFB833';
+      t.accentSignal = '#FFA300';
+      t.accentEmbsText = '#FFD480';
+      t.borderSubtle = 'rgba(255, 184, 51, 0.34)';
+      t.borderStrong = 'rgba(255, 184, 51, 0.78)';
+      t.borderPurple = 'rgba(255, 163, 0, 0.62)';
+      t.bgPillPurple = 'rgba(196, 118, 0, 0.32)';
+      t.textPillPurple = '#FFE8B8';
+      t.motifColorPrimary = '#FFA300';
+      t.motifColorSecondary = '#00B5E2';
+    } else {
+      t.bgCanvas = '#FDFBF7';
+      t.bgCanvasGradient = 'linear-gradient(160deg, #FFFDF9 0%, #FAF5EA 100%)';
+      t.bgSurface = '#FFFFFF';
+      t.bgElevated = '#FAF5EA';
+      t.accentPrimary = '#B46900';
+      t.accentEmbsText = '#8C5200';
+      t.borderSubtle = '#E5D3B3';
+      t.borderStrong = '#C47600';
+      t.borderPurple = 'rgba(196, 118, 0, 0.45)';
+      t.bgPillPurple = '#FFF3DC';
+      t.textPillPurple = '#8C5200';
+      t.motifColorPrimary = '#C47600';
+    }
+  } else if (designStyle === 'blueprint-lab') {
+    if (isDark) {
+      t.bgCanvas = '#041E3E';
+      t.bgCanvasGradient =
+        'linear-gradient(160deg, #062852 0%, #041E3E 58%, #03152E 100%)';
+      t.accentPrimary = '#64D8FF';
+      t.accentSignal = '#64D8FF';
+      t.accentEmbsText = '#9BE9FF';
+      t.borderSubtle = 'rgba(100, 216, 255, 0.34)';
+      t.borderStrong = 'rgba(100, 216, 255, 0.80)';
+      t.bgSurface = 'rgba(4, 34, 72, 0.88)';
+      t.bgElevated = 'rgba(8, 46, 94, 0.92)';
+      t.motifColorPrimary = '#64D8FF';
+      t.motifColorSecondary = '#FFFFFF';
+    } else {
+      t.bgCanvas = '#F3F9FE';
+      t.bgCanvasGradient = 'linear-gradient(160deg, #F8FCFF 0%, #EAF4FC 100%)';
+      t.bgSurface = '#FFFFFF';
+      t.bgElevated = '#EDF6FD';
+      t.accentPrimary = '#005A9C';
+      t.accentEmbsText = '#007377';
+      t.borderSubtle = '#B7D5ED';
+      t.borderStrong = '#00629B';
+    }
+  }
+
+  // 2. Manual user color overrides (highest priority)
+  const ov = colorOverrides || {};
+  if (ov.bgCanvas) {
+    t.bgCanvas = ov.bgCanvas;
+    const sec = ov.accentSecondary || t.accentEmbs;
+    const pri = ov.accentPrimary || t.accentPrimary;
+    t.bgCanvasGradient = isDark
+      ? `radial-gradient(circle at 82% 16%, ${hexToRgba(sec, 0.28)} 0%, ${hexToRgba(pri, 0.18)} 40%, ${hexToRgba(ov.bgCanvas, 0)} 74%), linear-gradient(155deg, ${ov.bgCanvas} 0%, ${ov.bgCanvas} 100%)`
+      : `linear-gradient(160deg, ${ov.bgCanvas} 0%, ${ov.bgCanvas} 100%)`;
+  }
+  if (ov.accentPrimary) {
+    t.accentPrimary = ov.accentPrimary;
+    t.accentStructure = ov.accentPrimary;
+    t.accentSignal = ov.accentPrimary;
+    t.borderStrong = hexToRgba(ov.accentPrimary, isDark ? 0.72 : 0.9);
+    t.bgPillBlue = hexToRgba(ov.accentPrimary, isDark ? 0.38 : 0.16);
+    t.motifColorPrimary = ov.accentPrimary;
+  }
+  if (ov.accentSecondary) {
+    t.accentEmbs = ov.accentSecondary;
+    t.accentEmbsText = ov.accentSecondary;
+    t.borderPurple = hexToRgba(ov.accentSecondary, isDark ? 0.68 : 0.55);
+    t.bgPillPurple = hexToRgba(ov.accentSecondary, isDark ? 0.38 : 0.14);
+    t.motifColorSecondary = ov.accentSecondary;
+  }
+  if (ov.textPrimary) {
+    t.textPrimary = ov.textPrimary;
+  }
+  if (ov.surfaceTint) {
+    t.bgSurface = hexToRgba(ov.surfaceTint, isDark ? 0.88 : 0.95);
+    t.bgElevated = hexToRgba(ov.surfaceTint, isDark ? 0.94 : 0.9);
+    t.customSurfaceTint = ov.surfaceTint;
+  }
+
+  return t;
+}
+
 // Credential Roles (strictly approved IEEE palette accents)
 export const BADGE_ROLES = {
   DIRECTIVA: {

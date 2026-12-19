@@ -299,6 +299,21 @@ export async function deleteSharedMediaSlot(slotKey, storagePath = null) {
   return { error };
 }
 
+export async function uploadFreeformImageFile(file) {
+  if (!supabase) return { url: null, error: new Error('Supabase no configurado') };
+  const prepared = await compressImageForUpload(file, 'photo');
+  const cleanName = sanitizeFilename(prepared.name || 'foto.jpg');
+  const storagePath = `freeform/${Date.now()}_${cleanName}`;
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(storagePath, prepared, {
+    upsert: true,
+    contentType: prepared.type || 'image/jpeg',
+    cacheControl: '3600',
+  });
+  if (error) return { url: null, error };
+  const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(storagePath);
+  return { url: data?.publicUrl || null, error: null };
+}
+
 // ---- Global Studio Settings (Official shared defaults across all devices) ----
 export async function fetchStudioSettings() {
   if (!supabase) return { data: null, error: new Error('Supabase no configurado') };

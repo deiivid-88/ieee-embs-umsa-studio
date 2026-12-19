@@ -6,18 +6,56 @@ export const DESIGN_STYLES = [
     id: 'cinematic',
     label: 'Poster 3D',
     shortDesc: 'Arte 3D IA + tarjetas Glass con profundidad',
+    baseLayout: 'cinematic',
   },
   {
     id: 'editorial',
     label: 'Editorial Split',
     shortDesc: 'Composición asimétrica tipo revista científica',
+    baseLayout: 'editorial',
   },
   {
     id: 'kinetic',
     label: 'Tech Dinámico',
     shortDesc: 'Bento modular + diagonales energéticas',
+    baseLayout: 'kinetic',
+  },
+  {
+    id: 'neon-cyber',
+    label: 'Neón Bio-Cyber',
+    shortDesc: 'Marco holográfico brillante + energía futurista',
+    baseLayout: 'kinetic',
+  },
+  {
+    id: 'minimal-swiss',
+    label: 'Minimal Suizo',
+    shortDesc: 'Retícula tipográfica limpia y contraste puro',
+    baseLayout: 'editorial',
+  },
+  {
+    id: 'glass-aurora',
+    label: 'Aurora Cristal',
+    shortDesc: 'Glassmorphism iridiscente con destellos suaves',
+    baseLayout: 'cinematic',
+  },
+  {
+    id: 'academic-gold',
+    label: 'Gala Académica',
+    shortDesc: 'Marco ceremonial dorado estilo congreso IEEE',
+    baseLayout: 'editorial',
+  },
+  {
+    id: 'blueprint-lab',
+    label: 'Plano Técnico Lab',
+    shortDesc: 'Estética CAD / osciloscopio con cotas biomédicas',
+    baseLayout: 'kinetic',
   },
 ];
+
+export function resolveBaseLayout(designStyle = 'cinematic') {
+  const found = DESIGN_STYLES.find((s) => s.id === designStyle);
+  return found?.baseLayout || 'cinematic';
+}
 
 export const VISUAL_ARTWORKS = [
   { id: 'dna-glass', label: 'ADN Cristal 3D', src: './assets/visuals/visual-dna-glass-dark.jpg', bestFor: 'dark' },
@@ -301,11 +339,113 @@ export function BiomedicalEmblem3D({
  * Dimensional Glass Card Surface style builder (eliminates flat boxes!)
  */
 export function getGlassCardStyle(theme, accentColor = null) {
+  const ds = theme.designStyle || 'cinematic';
+  const customTint = theme.customSurfaceTint;
+
+  if (ds === 'minimal-swiss') {
+    const line = theme.isDark ? '1.5px solid rgba(226, 232, 240, 0.24)' : '1.5px solid #CBD5E1';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'rgba(15, 23, 42, 0.94)'
+          : '#FFFFFF',
+      borderTop: line,
+      borderRight: line,
+      borderBottom: line,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : line,
+      boxShadow: theme.isDark ? '0 10px 26px rgba(0,0,0,0.35)' : '0 4px 16px rgba(15,23,42,0.06)',
+    };
+  }
+
+  if (ds === 'neon-cyber') {
+    const neonBorder = theme.isDark
+      ? `1.5px solid ${theme.borderStrong || 'rgba(0, 229, 255, 0.58)'}`
+      : '1.5px solid rgba(0, 119, 200, 0.35)';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'linear-gradient(145deg, rgba(6, 18, 46, 0.90) 0%, rgba(12, 8, 34, 0.92) 100%)'
+          : 'linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 246, 255, 0.92) 100%)',
+      backdropFilter: 'blur(18px)',
+      WebkitBackdropFilter: 'blur(18px)',
+      borderTop: neonBorder,
+      borderRight: neonBorder,
+      borderBottom: neonBorder,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : `4px solid ${theme.accentPrimary || '#00E5FF'}`,
+      boxShadow: theme.isDark
+        ? '0 18px 44px rgba(0, 0, 0, 0.62), 0 0 26px rgba(0, 229, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18)'
+        : '0 12px 30px rgba(0, 98, 155, 0.14)',
+    };
+  }
+
+  if (ds === 'glass-aurora') {
+    const auroraBorder = theme.isDark
+      ? '1.5px solid rgba(255, 255, 255, 0.28)'
+      : '1.5px solid rgba(255, 255, 255, 0.85)';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(92, 225, 230, 0.08) 52%, rgba(168, 85, 247, 0.12) 100%)'
+          : 'linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(243, 247, 255, 0.72) 100%)',
+      backdropFilter: 'blur(22px)',
+      WebkitBackdropFilter: 'blur(22px)',
+      borderTop: auroraBorder,
+      borderRight: auroraBorder,
+      borderBottom: auroraBorder,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : auroraBorder,
+      boxShadow: theme.isDark
+        ? '0 22px 50px rgba(4, 10, 28, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.30)'
+        : '0 16px 36px rgba(74, 42, 130, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+    };
+  }
+
+  if (ds === 'academic-gold') {
+    const goldBorder = theme.isDark
+      ? '1.5px solid rgba(255, 184, 51, 0.42)'
+      : '1.5px solid rgba(196, 118, 0, 0.36)';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'linear-gradient(155deg, rgba(8, 28, 62, 0.92) 0%, rgba(4, 16, 38, 0.95) 100%)'
+          : 'linear-gradient(155deg, #FFFFFF 0%, #FDF8EE 100%)',
+      borderTop: goldBorder,
+      borderRight: goldBorder,
+      borderBottom: goldBorder,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : `5px solid ${theme.accentPrimary || '#C47600'}`,
+      boxShadow: theme.isDark
+        ? '0 18px 42px rgba(0, 6, 18, 0.56), inset 0 1px 0 rgba(255, 212, 128, 0.22)'
+        : '0 12px 28px rgba(140, 82, 0, 0.10)',
+    };
+  }
+
+  if (ds === 'blueprint-lab') {
+    const cadBorder = theme.isDark
+      ? '1.5px dashed rgba(100, 216, 255, 0.48)'
+      : '1.5px dashed rgba(0, 98, 155, 0.42)';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'rgba(4, 34, 72, 0.86)'
+          : 'rgba(255, 255, 255, 0.92)',
+      borderTop: cadBorder,
+      borderRight: cadBorder,
+      borderBottom: cadBorder,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : `4px solid ${theme.accentPrimary || '#64D8FF'}`,
+      boxShadow: theme.isDark ? '0 12px 28px rgba(0, 12, 30, 0.45)' : '0 8px 22px rgba(0, 98, 155, 0.08)',
+    };
+  }
+
   if (theme.isDark) {
     const baseBorder = '1.5px solid rgba(185, 230, 253, 0.24)';
     return {
-      background:
-        'linear-gradient(145deg, rgba(14, 38, 76, 0.82) 0%, rgba(7, 22, 46, 0.88) 100%)',
+      background: customTint
+        ? theme.bgSurface
+        : 'linear-gradient(145deg, rgba(14, 38, 76, 0.82) 0%, rgba(7, 22, 46, 0.88) 100%)',
       backdropFilter: 'blur(16px)',
       WebkitBackdropFilter: 'blur(16px)',
       borderTop: baseBorder,
@@ -318,8 +458,9 @@ export function getGlassCardStyle(theme, accentColor = null) {
   }
   const baseLightBorder = '1.5px solid rgba(0, 98, 155, 0.18)';
   return {
-    background:
-      'linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 248, 253, 0.86) 100%)',
+    background: customTint
+      ? theme.bgSurface
+      : 'linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 248, 253, 0.86) 100%)',
     backdropFilter: 'blur(14px)',
     WebkitBackdropFilter: 'blur(14px)',
     borderTop: baseLightBorder,
@@ -329,6 +470,221 @@ export function getGlassCardStyle(theme, accentColor = null) {
     boxShadow:
       '0 14px 32px rgba(0, 40, 85, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
   };
+}
+
+/**
+ * Architectural & atmospheric decorative frame overlay for the 5 new design styles
+ * (Renders cleanly in preview, PNG/JPG export, and @media print PDF without blocking clicks).
+ */
+export function DesignStyleOverlay({
+  designStyle = 'cinematic',
+  theme,
+  width = 1080,
+  height = 1350,
+  transparent = false,
+}) {
+  if (transparent) return null;
+  if (['cinematic', 'editorial', 'kinetic'].includes(designStyle)) return null;
+
+  const pri = theme?.accentPrimary || BRAND_COLORS.ieeeCyan;
+  const sec = theme?.accentEmbsText || BRAND_COLORS.embsOrchidText;
+  const isDark = theme?.isDark ?? true;
+  const m = Math.round(Math.min(width, height) * 0.022);
+  const corner = Math.round(Math.min(width, height) * 0.055);
+
+  if (designStyle === 'neon-cyber') {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 18 }}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="cyber-rail-grad" x1="0" y1="0" x2={width} y2={height} gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={pri} />
+            <stop offset="50%" stopColor={sec} />
+            <stop offset="100%" stopColor={pri} />
+          </linearGradient>
+        </defs>
+        <rect
+          x={m}
+          y={m}
+          width={width - m * 2}
+          height={height - m * 2}
+          rx={18}
+          fill="none"
+          stroke="url(#cyber-rail-grad)"
+          strokeWidth={2.5}
+          strokeOpacity={isDark ? 0.52 : 0.4}
+        />
+        {/* Glowing L-bracket corners */}
+        <path
+          d={`M ${m - 4} ${m + corner} V ${m - 4} H ${m + corner} M ${width - m - corner} ${m - 4} H ${width - m + 4} V ${m + corner} M ${m - 4} ${height - m - corner} V ${height - m + 4} H ${m + corner} M ${width - m - corner} ${height - m + 4} H ${width - m + 4} V ${height - m - corner}`}
+          fill="none"
+          stroke={pri}
+          strokeWidth={5}
+          strokeLinecap="round"
+        />
+        {/* Top scanning cyber bar */}
+        <rect x={width * 0.36} y={m - 4} width={width * 0.28} height={6} rx={3} fill={sec} opacity={0.85} />
+      </svg>
+    );
+  }
+
+  if (designStyle === 'minimal-swiss') {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 18 }}
+        aria-hidden="true"
+      >
+        {/* Crisp Swiss architectural top accent block + pure hairline border */}
+        <rect x={0} y={0} width={width} height={10} fill={pri} />
+        <rect x={0} y={0} width={Math.round(width * 0.26)} height={10} fill={sec} />
+        <rect
+          x={m}
+          y={m + 6}
+          width={width - m * 2}
+          height={height - m * 2 - 6}
+          fill="none"
+          stroke={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.16)'}
+          strokeWidth={1.5}
+        />
+      </svg>
+    );
+  }
+
+  if (designStyle === 'glass-aurora') {
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          zIndex: 18,
+          boxShadow: isDark
+            ? `inset 0 0 0 ${Math.max(2, Math.round(m * 0.12))}px rgba(255,255,255,0.16), inset 0 0 90px rgba(92, 225, 230, 0.14)`
+            : 'inset 0 0 0 3px rgba(255,255,255,0.75), inset 0 0 80px rgba(168, 85, 247, 0.08)',
+        }}
+        aria-hidden="true"
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: '14%',
+            right: '14%',
+            height: 4,
+            borderRadius: 99,
+            background: `linear-gradient(90deg, transparent 0%, ${pri} 35%, ${sec} 65%, transparent 100%)`,
+            opacity: 0.9,
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (designStyle === 'academic-gold') {
+    const gold = isDark ? '#FFB833' : '#C47600';
+    const inset2 = m + 10;
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 18 }}
+        aria-hidden="true"
+      >
+        <rect
+          x={m}
+          y={m}
+          width={width - m * 2}
+          height={height - m * 2}
+          fill="none"
+          stroke={gold}
+          strokeWidth={3}
+          strokeOpacity={0.78}
+        />
+        <rect
+          x={inset2}
+          y={inset2}
+          width={width - inset2 * 2}
+          height={height - inset2 * 2}
+          fill="none"
+          stroke={gold}
+          strokeWidth={1.25}
+          strokeOpacity={0.45}
+        />
+        {/* Four precision ceremonial corner diamonds */}
+        {[
+          [m, m],
+          [width - m, m],
+          [m, height - m],
+          [width - m, height - m],
+        ].map(([cx, cy], idx) => (
+          <polygon
+            key={idx}
+            points={`${cx},${cy - 8} ${cx + 8},${cy} ${cx},${cy + 8} ${cx - 8},${cy}`}
+            fill={gold}
+          />
+        ))}
+      </svg>
+    );
+  }
+
+  if (designStyle === 'blueprint-lab') {
+    const lineCol = isDark ? 'rgba(100, 216, 255, 0.36)' : 'rgba(0, 98, 155, 0.28)';
+    const strongCol = isDark ? '#64D8FF' : '#00629B';
+    const ticks = [];
+    for (let x = m + 60; x < width - m - 40; x += 60) {
+      ticks.push(<line key={`tx-${x}`} x1={x} y1={m} x2={x} y2={m + 9} stroke={lineCol} strokeWidth={1.5} />);
+      ticks.push(<line key={`bx-${x}`} x1={x} y1={height - m - 9} x2={x} y2={height - m} stroke={lineCol} strokeWidth={1.5} />);
+    }
+    for (let y = m + 60; y < height - m - 40; y += 60) {
+      ticks.push(<line key={`ly-${y}`} x1={m} y1={y} x2={m + 9} y2={y} stroke={lineCol} strokeWidth={1.5} />);
+      ticks.push(<line key={`ry-${y}`} x1={width - m - 9} y1={y} x2={width - m} y2={y} stroke={lineCol} strokeWidth={1.5} />);
+    }
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 18 }}
+        aria-hidden="true"
+      >
+        <rect
+          x={m}
+          y={m}
+          width={width - m * 2}
+          height={height - m * 2}
+          fill="none"
+          stroke={lineCol}
+          strokeWidth={1.5}
+          strokeDasharray="8 6"
+        />
+        {ticks}
+        {/* Corner CAD crosshair targets */}
+        {[
+          [m, m],
+          [width - m, m],
+          [m, height - m],
+          [width - m, height - m],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} stroke={strongCol} strokeWidth={2}>
+            <line x1={cx - 12} y1={cy} x2={cx + 12} y2={cy} />
+            <line x1={cx} y1={cy - 12} x2={cx} y2={cy + 12} />
+            <circle cx={cx} cy={cy} r={4.5} fill="none" />
+          </g>
+        ))}
+      </svg>
+    );
+  }
+
+  return null;
 }
 
 /**
