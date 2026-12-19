@@ -108,6 +108,7 @@ export default function SidebarEditor({
   onLoadPreset,
   onDeletePreset,
   onResetTemplate,
+  onResetSection,
   onPrint,
   onPrintBatch,
   onExportLetterheadStrip,
@@ -135,6 +136,7 @@ export default function SidebarEditor({
   const [presetName, setPresetName] = useState('');
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [showRawHtml, setShowRawHtml] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   // Reset from Lote CSV tab when switching to a template that doesn't support CSV batch
   useEffect(() => {
@@ -588,9 +590,23 @@ export default function SidebarEditor({
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00B5E2]">
                   <Move size={13} /> Elementos Arrastrables en Lienzo
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">
-                  {customLayers.length} {customLayers.length === 1 ? 'capa' : 'capas'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {customLayers.length} {customLayers.length === 1 ? 'capa' : 'capas'}
+                  </span>
+                  {customLayers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateLayers([]);
+                        if (onSelectLayer) onSelectLayer(null);
+                      }}
+                      className="text-[10px] text-red-400 hover:text-red-300 underline"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 Agrega fotos extra, textos o formas y <strong>arrástralos directamente sobre el diseño</strong> (usa la esquina azul para cambiar tamaño).
@@ -3979,6 +3995,57 @@ export default function SidebarEditor({
           </>
         )}
       </div>
+
+      {/* Persistent Reset Footer Bar (always accessible in every tab) */}
+      {onResetSection && (
+        <div className="shrink-0 border-t border-slate-800/90 bg-[#09162b] px-3 py-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmResetAll(false);
+              onResetSection(tab);
+            }}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-[#0d1d38] hover:bg-slate-800 border border-slate-700/80 text-[11px] font-semibold text-slate-200 transition-colors"
+            title="Restaura únicamente los cambios de esta pestaña"
+          >
+            <RotateCcw size={12} className="text-[#00B5E2]" />
+            <span>
+              Restaurar{' '}
+              {tab === 'content'
+                ? 'Contenido'
+                : tab === 'customize'
+                  ? 'Libre'
+                  : tab === 'media'
+                    ? 'Medios'
+                    : tab === 'batch'
+                      ? 'CSV'
+                      : 'Estilo'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmResetAll) {
+                setConfirmResetAll(true);
+                setTimeout(() => setConfirmResetAll(false), 3200);
+                return;
+              }
+              setConfirmResetAll(false);
+              onResetSection('all');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border text-[11px] font-bold transition-colors ${
+              confirmResetAll
+                ? 'bg-[#BA0C2F] border-red-400 text-white'
+                : 'bg-red-950/40 hover:bg-red-900/50 border-red-900/60 text-red-200'
+            }`}
+            title="Restaura toda la plantilla activa (textos, estilo, colores y capas libres)"
+          >
+            <RotateCcw size={12} />
+            <span>{confirmResetAll ? '¿Confirmar?' : 'Todo'}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

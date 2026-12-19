@@ -1073,13 +1073,116 @@ export default function App() {
     }
   };
 
+  const buildDefaultStyleForTemplate = (tpl) => {
+    let defaultFormat = '4:5';
+    if (tpl.id === 'video-overlay') defaultFormat = '9:16';
+    else if (
+      tpl.id === 'doc-letterhead' ||
+      tpl.id === 'doc-certificate' ||
+      tpl.id === 'doc-sponsor-dossier'
+    ) {
+      defaultFormat = 'carta';
+    } else if (tpl.id === 'event-schedule') defaultFormat = '4:5';
+
+    return {
+      formatId: defaultFormat,
+      motif: tpl.defaultMotif,
+      designStyle: tpl.defaultDesignStyle || 'cinematic',
+      artworkId: tpl.defaultArtwork || 'dna-glass',
+      artworkIntensity: 0.72,
+      seed: 42,
+      opacity:
+        tpl.id === 'doc-letterhead' ||
+        tpl.id === 'doc-certificate' ||
+        tpl.id === 'doc-sponsor-dossier'
+          ? 0.04
+          : tpl.defaultMode === 'dark'
+            ? 0.11
+            : 0.07,
+      showSafeZones: false,
+      colorOverrides: {},
+      layers: [],
+      layoutShift: { x: 0, y: 0, scale: 1 },
+    };
+  };
+
   const handleResetTemplate = () => {
     setTemplateDataMap((prev) => ({
       ...prev,
       [activeTemplate.id]: DEFAULT_TEMPLATE_DATA[activeTemplate.id],
     }));
-    setExportStatus('Plantilla restablecida a Gestión 2027');
-    setTimeout(() => setExportStatus(''), 2200);
+    setExportStatus('Contenido restablecido a Gestión 2027');
+    setTimeout(() => setExportStatus(''), 2400);
+  };
+
+  const handleResetSection = (section = 'all') => {
+    const id = activeTemplate.id;
+    const defStyle = buildDefaultStyleForTemplate(activeTemplate);
+
+    if (section === 'content') {
+      setTemplateDataMap((prev) => ({ ...prev, [id]: DEFAULT_TEMPLATE_DATA[id] }));
+      setExportStatus('Contenido restablecido a Gestión 2027');
+    } else if (section === 'customize') {
+      setStyleConfigMap((prev) => ({
+        ...prev,
+        [id]: {
+          ...(prev[id] || defStyle),
+          layers: [],
+          colorOverrides: {},
+          layoutShift: { x: 0, y: 0, scale: 1 },
+        },
+      }));
+      setSelectedLayerId(null);
+      setExportStatus('Capas libres, colores y posición restablecidos');
+    } else if (section === 'style') {
+      setStyleConfigMap((prev) => {
+        const cur = prev[id] || {};
+        return {
+          ...prev,
+          [id]: {
+            ...defStyle,
+            layers: cur.layers || [],
+            colorOverrides: cur.colorOverrides || {},
+            layoutShift: cur.layoutShift || { x: 0, y: 0, scale: 1 },
+          },
+        };
+      });
+      setThemeMode(activeTemplate.defaultMode || 'dark');
+      setExportStatus('Estilo, arte 3D y formato restablecidos');
+    } else if (section === 'media') {
+      setMedia({
+        photo: null,
+        photoZoom: 1,
+        photoX: 0,
+        photoY: 0,
+        customArtwork: null,
+        boardPhotos: {},
+        coLogos: [],
+        sponsorLogos: [],
+        signatures: [null, null, null],
+      });
+      setExportStatus('Medios locales limpiados');
+    } else if (section === 'batch') {
+      const def = DEFAULT_TEMPLATE_DATA[id] || {};
+      setTemplateDataMap((prev) => ({
+        ...prev,
+        [id]: {
+          ...(prev[id] || def),
+          batchEnabled: false,
+          batchCsvText: def.batchCsvText || '',
+          batchActiveRow: 0,
+        },
+      }));
+      setExportStatus('Lote CSV restablecido al ejemplo 2027');
+    } else {
+      // 'all' — reset entire active template cleanly
+      setTemplateDataMap((prev) => ({ ...prev, [id]: DEFAULT_TEMPLATE_DATA[id] }));
+      setStyleConfigMap((prev) => ({ ...prev, [id]: defStyle }));
+      setThemeMode(activeTemplate.defaultMode || 'dark');
+      setSelectedLayerId(null);
+      setExportStatus('Plantilla completa restablecida a valores oficiales');
+    }
+    setTimeout(() => setExportStatus(''), 2800);
   };
 
   const renderActiveCanvas = useCallback(
@@ -2101,6 +2204,7 @@ export default function App() {
                   onLoadPreset={handleLoadPreset}
                   onDeletePreset={handleDeletePreset}
                   onResetTemplate={handleResetTemplate}
+                  onResetSection={handleResetSection}
                   onPrint={handlePrint}
                   onPrintBatch={handlePrintBatch}
                   onExportLetterheadStrip={handleExportSingleOfficeAsset}
