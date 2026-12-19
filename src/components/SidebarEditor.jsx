@@ -14,6 +14,7 @@ import {
   EyeOff,
   FileCode2,
   FileSpreadsheet,
+  FolderArchive,
   Grid2x2,
   ImagePlus,
   Layers,
@@ -40,6 +41,7 @@ import {
   BIOMEDICAL_MOTIFS,
   BOARD_2027,
   COLOR_PRESET_PALETTES,
+  LOGO_KIT_ZIP_URL,
   PAPER_FORMATS_LANDSCAPE,
   PAPER_FORMATS_PORTRAIT,
   SCHEDULE_BLOCK_TYPES,
@@ -126,6 +128,7 @@ export default function SidebarEditor({
   selectedLayerId,
   onSelectLayer,
   onAddFreeformPhoto,
+  onOpenLogoKit,
   isExporting,
   theme,
 }) {
@@ -639,6 +642,27 @@ export default function SidebarEditor({
                   <Square size={15} className="text-[#00B5E2]" />
                   <span>+ Forma</span>
                 </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenLogoKit && onOpenLogoKit()}
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#091529] hover:bg-slate-800 border border-[#00629B]/60 text-[11px] font-bold text-[#9BE9FF] transition-colors"
+                  title="Explorar e insertar cualquiera de los 13 logos oficiales"
+                >
+                  <Plus size={12} />
+                  <span>Logo oficial (13)</span>
+                </button>
+                <a
+                  href={LOGO_KIT_ZIP_URL}
+                  download="ieee-embs-umsa-logos-oficiales.zip"
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#091529] hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 transition-colors"
+                  title="Descargar los 13 logos oficiales IEEE EMBS UMSA en un archivo .ZIP"
+                >
+                  <FolderArchive size={12} className="text-[#C96BC5]" />
+                  <span>Logos (.ZIP)</span>
+                </a>
               </div>
 
               {customLayers.length > 0 && (

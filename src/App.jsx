@@ -10,6 +10,7 @@ import {
   Download,
   FileImage,
   FileSpreadsheet,
+  FolderArchive,
   Grid2x2,
   HelpCircle,
   Maximize2,
@@ -51,6 +52,7 @@ import SidebarEditor from './components/SidebarEditor';
 import EditorialCalendar from './components/EditorialCalendar';
 import CloudAuthModal from './components/CloudAuthModal';
 import QuickGuideModal from './components/QuickGuideModal';
+import LogoKitModal from './components/LogoKitModal';
 import FreeformLayersOverlay from './components/FreeformLayersOverlay';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import {
@@ -290,6 +292,7 @@ export default function App() {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [cloudCalendarCount, setCloudCalendarCount] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [logoKitOpen, setLogoKitOpen] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
 
   const [carouselSlideOverride, setCarouselSlideOverride] = useState(null);
@@ -881,6 +884,41 @@ export default function App() {
       layers: [...(activeStyle.layers || []), newLayer],
     });
     setSelectedLayerId(newLayer.id);
+  };
+
+  const handleInsertOfficialLogo = (logo) => {
+    const cw = canvasDims.width;
+    const ch = canvasDims.height;
+    const aspect = logo.aspect || 1;
+    const w =
+      aspect > 2
+        ? Math.min(540, Math.round(cw * 0.5))
+        : Math.min(280, Math.round(cw * 0.26));
+    const h = Math.max(48, Math.round(w / aspect));
+    const newLayer = {
+      id: `layer-logo-${Date.now()}`,
+      type: 'image',
+      label: logo.name.slice(0, 22),
+      src: logo.src,
+      shape: 'rect',
+      objectFit: 'contain',
+      x: Math.round((cw - w) / 2),
+      y: Math.round((ch - h) / 2),
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 1,
+      borderWidth: 0,
+      borderRadius: 0,
+      shadow: false,
+    };
+    handleChangeStyle({
+      ...activeStyle,
+      layers: [...(activeStyle.layers || []), newLayer],
+    });
+    setSelectedLayerId(newLayer.id);
+    setExportStatus('Logo insertado en el lienzo (arrastrable)');
+    setTimeout(() => setExportStatus(''), 2600);
   };
 
   // Calendar 2027 handlers (auto-sync to Supabase when Directiva is signed in)
@@ -2010,6 +2048,16 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setLogoKitOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0d1d38] hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition-all"
+              title="Ver y descargar todos los 13 logos oficiales IEEE EMBS UMSA en .ZIP"
+            >
+              <FolderArchive size={13} className="text-[#00B5E2]" />
+              <span className="hidden sm:inline">Logos</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setGuideOpen(true)}
               className="p-1.5 rounded-lg bg-[#0d1d38] hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white"
               title="Guía rápida para la Directiva 2027"
@@ -2222,6 +2270,7 @@ export default function App() {
                   selectedLayerId={selectedLayerId}
                   onSelectLayer={setSelectedLayerId}
                   onAddFreeformPhoto={handleAddFreeformPhoto}
+                  onOpenLogoKit={() => setLogoKitOpen(true)}
                   isExporting={isExporting}
                   theme={theme}
                 />
@@ -2616,6 +2665,13 @@ export default function App() {
       />
 
       <QuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <LogoKitModal
+        open={logoKitOpen}
+        onClose={() => setLogoKitOpen(false)}
+        canInsertOnCanvas={!isCalendarView}
+        onInsertLogo={handleInsertOfficialLogo}
+      />
     </>
   );
 }
