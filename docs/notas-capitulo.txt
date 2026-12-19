@@ -1,0 +1,26 @@
+# Notas del Capítulo Estudiantil — IEEE EMBS UMSA
+# Datos actualizados con la Directiva Electa Gestión 2027.
+
+NOMBRE_OFICIAL: IEEE EMBS UMSA — Student Branch Chapter
+NOMBRE_COMPLETO_EN: IEEE Engineering in Medicine and Biology Society — Universidad Mayor de San Andrés Student Branch Chapter
+NOMBRE_COMPLETO_ES: Capítulo Estudiantil IEEE EMBS — Universidad Mayor de San Andrés
+RAMA_ESTUDIANTIL: IEEE Student Branch — Universidad Mayor de San Andrés (UMSA)
+SECCION_IEEE: IEEE Sección Bolivia — Región 9 (Latinoamérica)
+CIUDAD_PAIS: La Paz, Bolivia
+GESTION: 2027
+
+# Directiva Electa — Gestión 2027 (Resultados oficiales)
+PRESIDENTA: Joseline Belén Llanco Rivas (12 votos)
+VICEPRESIDENTA: Claudia Dafne Huanca Calsina (9 votos)
+SECRETARIO: Josué Iván Poma Chávez (12 votos)
+TESORERO: Aaron David Alvarez Chura (11 votos)
+WEBMASTER: Rodrigo Miguel Iporre Coca (11 votos)
+
+# Canales digitales (actualizar si cambian handles/correos oficiales)
+INSTAGRAM: @ieee.embs.umsa
+FACEBOOK: /IEEEEMBSUMSA
+LINKEDIN: IEEE EMBS UMSA
+YOUTUBE: @IEEEEMBSUMSA
+WEB: umsa.ieee.org.bo
+CORREO_OFICIAL: embs.umsa@ieee.org
+WHATSAPP_CONTACTO: +591 7000-0000

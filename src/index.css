@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Open Sans', Arial, Verdana, Helvetica, sans-serif;
+  }
+}
+
+/* Checkerboard ONLY for transparent video/banner previews (never exported) */
+.studio-checkerboard {
+  background-color: #162238;
+  background-image:
+    linear-gradient(45deg, #213252 25%, transparent 25%),
+    linear-gradient(-45deg, #213252 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #213252 75%),
+    linear-gradient(-45deg, transparent 75%, #213252 75%);
+  background-size: 28px 28px;
+  background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+}
+
+.studio-checkerboard-light {
+  background-color: #eef2f7;
+  background-image:
+    linear-gradient(45deg, #dde5ef 25%, transparent 25%),
+    linear-gradient(-45deg, #dde5ef 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dde5ef 75%),
+    linear-gradient(-45deg, transparent 75%, #dde5ef 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+
+/* Clean scrollbars inside Studio panels */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+/* Subtle living biomedical motion (active in preview/streaming, cleanly static in PNG/JPG raster export) */
+@keyframes embsFloatSlow {
+  0%, 100% { transform: scale(1.02) translate3d(0px, 0px, 0px); }
+  50% { transform: scale(1.05) translate3d(-6px, -6px, 0px); }
+}
+
+@keyframes embsPulseGlow {
+  0%, 100% { opacity: 0.78; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes embsBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes embsEcgSweep {
+  0% { stroke-dashoffset: 640; opacity: 0.55; }
+  40% { stroke-dashoffset: 0; opacity: 1; }
+  85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -640; opacity: 0.55; }
+}
+
+.studio-motion-on .embs-anim-float-slow {
+  animation: embsFloatSlow 14s ease-in-out infinite;
+}
+
+.studio-motion-on .embs-anim-pulse-glow {
+  animation: embsPulseGlow 7s ease-in-out infinite;
+}
+
+.studio-motion-on .embs-anim-pulse-glow-delayed {
+  animation: embsPulseGlow 8.5s ease-in-out 2.5s infinite;
+}
+
+.studio-motion-on .embs-anim-bob {
+  animation: embsBob 5s ease-in-out infinite;
+}
+
+.studio-motion-on .embs-anim-ecg-draw {
+  stroke-dasharray: 640;
+  animation: embsEcgSweep 5.5s ease-in-out infinite;
+}
+
+/* Dedicated print layout: hides ALL Studio chrome, renders ONLY #print-root at 100% scale */
+#print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .studio-ui-shell,
+  .export-clone-host {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-page-sheet {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+  .print-page-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

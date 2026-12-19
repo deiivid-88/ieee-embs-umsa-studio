@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#040E21"/>
+      <stop offset="55%" stop-color="#071C3B"/>
+      <stop offset="100%" stop-color="#140D2C"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="80%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#00B5E2" stop-opacity="0.46"/>
+      <stop offset="55%" stop-color="#7B2377" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#040E21" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="segGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D4F3FC" stop-opacity="0.82"/>
+      <stop offset="40%" stop-color="#00629B" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#002855" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="jointGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00B5E2"/>
+      <stop offset="55%" stop-color="#C96BC5"/>
+      <stop offset="100%" stop-color="#7B2377"/>
+    </linearGradient>
+    <filter id="bloom" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#bg)"/>
+  <rect width="1080" height="1350" fill="url(#glow1)"/>
+  <!-- Curved optical fiber spine rail -->
+  <path d="M840 -20 C730 280, 960 660, 770 1020 C710 1150, 760 1280, 810 1380" fill="none" stroke="url(#jointGlow)" stroke-width="10" filter="url(#bloom)"/>
+  <!-- Sculptural 3D Bionic Spine / Exoskeleton Vertebrae Segments -->
+  <g>
+    <g transform="translate(808,130) rotate(-14)"><rect x="-115" y="-28" width="230" height="56" rx="28" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.7" stroke-width="2"/><circle cx="-68" cy="0" r="10" fill="#00B5E2" filter="url(#bloom)"/><circle cx="68" cy="0" r="10" fill="#C96BC5" filter="url(#bloom)"/></g>
+    <g transform="translate(796,265) rotate(-6)"><rect x="-128" y="-30" width="256" height="60" rx="30" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.72" stroke-width="2"/><rect x="-78" y="-8" width="156" height="16" rx="8" fill="url(#jointGlow)" fill-opacity="0.75"/></g>
+    <g transform="translate(822,405) rotate(6)"><rect x="-136" y="-32" width="272" height="64" rx="32" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.78" stroke-width="2.2"/><circle cx="-78" cy="0" r="11" fill="#8EE8FF" filter="url(#bloom)"/><circle cx="78" cy="0" r="11" fill="#F5B2F2" filter="url(#bloom)"/></g>
+    <g transform="translate(856,550) rotate(12)"><rect x="-142" y="-34" width="284" height="68" rx="34" fill="url(#segGlass)" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="2.4"/><rect x="-86" y="-9" width="172" height="18" rx="9" fill="url(#jointGlow)"/></g>
+    <g transform="translate(860,700) rotate(5)"><rect x="-138" y="-33" width="276" height="66" rx="33" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.76" stroke-width="2.2"/><circle cx="-78" cy="0" r="11" fill="#00B5E2" filter="url(#bloom)"/><circle cx="78" cy="0" r="11" fill="#C96BC5" filter="url(#bloom)"/></g>
+    <g transform="translate(828,850) rotate(-8)"><rect x="-130" y="-31" width="260" height="62" rx="31" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.7" stroke-width="2"/><rect x="-76" y="-8" width="152" height="16" rx="8" fill="url(#jointGlow)" fill-opacity="0.8"/></g>
+    <g transform="translate(784,995) rotate(-14)"><rect x="-122" y="-29" width="244" height="58" rx="29" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.68" stroke-width="2"/><circle cx="-68" cy="0" r="10" fill="#00B5E2" filter="url(#bloom)"/><circle cx="68" cy="0" r="10" fill="#C96BC5" filter="url(#bloom)"/></g>
+    <g transform="translate(766,1140) rotate(-4)"><rect x="-116" y="-28" width="232" height="56" rx="28" fill="url(#segGlass)" stroke="#8EE8FF" stroke-opacity="0.62" stroke-width="2"/></g>
+  </g>
+  <!-- Orbiting bionic telemetry rings -->
+  <ellipse cx="835" cy="560" rx="250" ry="74" transform="rotate(-18 835 560)" fill="none" stroke="#00B5E2" stroke-opacity="0.42" stroke-width="2.5"/>
+  <ellipse cx="835" cy="560" rx="310" ry="94" transform="rotate(14 835 560)" fill="none" stroke="#C96BC5" stroke-opacity="0.34" stroke-width="2"/>
+</svg>

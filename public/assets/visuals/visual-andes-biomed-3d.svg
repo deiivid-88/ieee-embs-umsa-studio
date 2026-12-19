@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#030B1A"/>
+      <stop offset="52%" stop-color="#071936"/>
+      <stop offset="100%" stop-color="#131034"/>
+    </linearGradient>
+    <radialGradient id="aura1" cx="72%" cy="62%" r="48%">
+      <stop offset="0%" stop-color="#00B5E2" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#00629B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#051124" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aura2" cx="28%" cy="76%" r="44%">
+      <stop offset="0%" stop-color="#C96BC5" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#7B2377" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#051124" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="peakLit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8EE8FF" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#00629B" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#041126" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="peakShade" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C96BC5" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#281648" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#040D1E" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="ecgGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00629B" stop-opacity="0.1"/>
+      <stop offset="30%" stop-color="#00B5E2" stop-opacity="1"/>
+      <stop offset="68%" stop-color="#8EE8FF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#C96BC5" stop-opacity="0.9"/>
+    </linearGradient>
+    <filter id="bloom" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#sky)"/>
+  <rect width="1080" height="1350" fill="url(#aura1)"/>
+  <rect width="1080" height="1350" fill="url(#aura2)"/>
+  <!-- Constellation biomedical nodes -->
+  <g stroke="#8EE8FF" stroke-opacity="0.22" stroke-width="1.5">
+    <line x1="680" y1="240" x2="820" y2="330"/>
+    <line x1="820" y1="330" x2="960" y2="270"/>
+    <line x1="820" y1="330" x2="770" y2="490"/>
+    <line x1="770" y1="490" x2="940" y2="460"/>
+    <line x1="590" y1="370" x2="770" y2="490"/>
+  </g>
+  <g filter="url(#bloom)">
+    <circle cx="680" cy="240" r="5" fill="#00B5E2"/>
+    <circle cx="820" cy="330" r="8" fill="#8EE8FF"/>
+    <circle cx="960" cy="270" r="6" fill="#C96BC5"/>
+    <circle cx="770" cy="490" r="7" fill="#00B5E2"/>
+    <circle cx="940" cy="460" r="5" fill="#F5B2F2"/>
+    <circle cx="590" cy="370" r="4" fill="#00B5E2"/>
+  </g>
+  <!-- Glowing ECG wave rising behind Illimani crystal peaks -->
+  <path d="M-20 870 H260 Q285 842 310 870 H355 L380 905 L412 695 L446 945 L476 870 H545 Q575 832 612 870 H720 L748 910 L785 635 L825 935 L858 870 H1100"
+        fill="none" stroke="url(#ecgGlow)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#bloom)"/>
+  <!-- Faceted 3D Crystal Andean Mountain Peaks (Illimani inspired) -->
+  <g>
+    <!-- Back peak left -->
+    <polygon points="-40,1350 250,860 520,1350" fill="url(#peakShade)" stroke="#7B2377" stroke-opacity="0.35" stroke-width="2"/>
+    <polygon points="250,860 365,1070 520,1350 280,1350" fill="url(#peakLit)" stroke="#00B5E2" stroke-opacity="0.4" stroke-width="1.5"/>
+    <!-- Main Illimani center-right faceted crystal massif -->
+    <polygon points="260,1350 640,740 720,1350" fill="url(#peakShade)" stroke="#C96BC5" stroke-opacity="0.4" stroke-width="2"/>
+    <polygon points="640,740 760,825 990,1350 675,1350" fill="url(#peakLit)" stroke="#8EE8FF" stroke-opacity="0.55" stroke-width="2"/>
+    <polygon points="640,740 535,965 675,1350 720,1040" fill="#0A254B" fill-opacity="0.72" stroke="#00B5E2" stroke-opacity="0.35" stroke-width="1.5"/>
+    <!-- Secondary crystal peak far right -->
+    <polygon points="730,1350 930,810 1140,1350" fill="url(#peakLit)" stroke="#8EE8FF" stroke-opacity="0.45" stroke-width="2"/>
+    <polygon points="730,1350 930,810 890,1350" fill="url(#peakShade)" fill-opacity="0.82"/>
+    <!-- Snow/crystal glowing ridge highlight -->
+    <polyline points="555,876 640,740 740,812" fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round"/>
+    <polyline points="860,950 930,810 1000,965" fill="none" stroke="#8EE8FF" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>
