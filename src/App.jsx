@@ -2279,7 +2279,7 @@ export default function App() {
               {/* ================= CENTRAL STAGE ================= */}
               <main className="flex-1 flex flex-col min-w-0 bg-[#050d1b] relative overflow-hidden">
                 <div
-                  className={`flex-1 overflow-auto flex flex-col items-center justify-center p-6 relative ${
+                  className={`flex-1 overflow-auto flex p-6 relative studio-scroll ${
                     motionEnabled ? 'studio-motion-on' : ''
                   }`}
                   ref={stageRef}
@@ -2289,8 +2289,9 @@ export default function App() {
                     backgroundSize: '22px 22px',
                   }}
                 >
-                  <div
-                    style={{
+                  <div className="m-auto flex flex-col items-center shrink-0">
+                    <div
+                      style={{
                       width: Math.round(canvasDims.width * displayScale),
                       height: Math.round(canvasDims.height * displayScale),
                       position: 'relative',
@@ -2369,6 +2370,7 @@ export default function App() {
                       </div>
                     </div>
                   )}
+                  </div>
                 </div>
 
                 {/* Bottom Stage Quick Bar */}
