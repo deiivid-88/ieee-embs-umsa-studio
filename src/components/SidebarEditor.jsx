@@ -286,9 +286,13 @@ export default function SidebarEditor({
     activeTemplate.id === 'doc-certificate' ||
     activeTemplate.id === 'doc-sponsor-dossier'
       ? 0.055
-      : theme.isDark
-        ? 0.14
-        : 0.1;
+      : styleConfig.motif === 'christmas-snowflakes'
+        ? theme.isDark
+          ? 0.24
+          : 0.16
+        : theme.isDark
+          ? 0.14
+          : 0.1;
 
   const formatOptions = (() => {
     if (['social-event', 'social-speaker', 'social-board', 'social-carousel'].includes(activeTemplate.id)) {
@@ -3448,7 +3452,7 @@ export default function SidebarEditor({
                 </button>
               </div>
               {templatePresets.length > 0 && (
-                <div className="space-y-1">
+                <div className="space-y-1 max-h-72 overflow-y-auto studio-scroll pr-1">
                   {templatePresets.map((p) => (
                     <div
                       key={p.id}

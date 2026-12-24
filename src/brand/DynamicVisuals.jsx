@@ -50,6 +50,12 @@ export const DESIGN_STYLES = [
     shortDesc: 'Estética CAD / osciloscopio con cotas biomédicas',
     baseLayout: 'kinetic',
   },
+  {
+    id: 'christmas-festive',
+    label: 'Navidad Festiva',
+    shortDesc: 'Marco dorado navideño con estrellas colgantes y nieve',
+    baseLayout: 'cinematic',
+  },
 ];
 
 export function resolveBaseLayout(designStyle = 'cinematic') {
@@ -58,6 +64,14 @@ export function resolveBaseLayout(designStyle = 'cinematic') {
 }
 
 export const VISUAL_ARTWORKS = [
+  { id: 'xmas-dna-tree', label: 'Navidad: Árbol ADN 3D', src: './assets/visuals/visual-xmas-dna-tree.jpg', bestFor: 'dark' },
+  { id: 'xmas-crimson-ornaments', label: 'Navidad: Rojo & Oro', src: './assets/visuals/visual-xmas-crimson-ornaments.jpg', bestFor: 'dark' },
+  { id: 'xmas-emerald-pine', label: 'Navidad: Pino Esmeralda', src: './assets/visuals/visual-xmas-emerald-pine.jpg', bestFor: 'dark' },
+  { id: 'xmas-andes-snow', label: 'Navidad: Illimani Nevado', src: './assets/visuals/visual-xmas-andes-snow.jpg', bestFor: 'dark' },
+  { id: 'xmas-ecg-star', label: 'Navidad: Estrella ECG', src: './assets/visuals/visual-xmas-ecg-star.jpg', bestFor: 'dark' },
+  { id: 'xmas-heart-gold', label: 'Navidad: Corazón & Luces', src: './assets/visuals/visual-xmas-heart-gold.jpg', bestFor: 'dark' },
+  { id: 'xmas-winter-aurora', label: 'Navidad: Noche Polar', src: './assets/visuals/visual-xmas-winter-aurora.jpg', bestFor: 'dark' },
+  { id: 'xmas-snow-crystal-light', label: 'Navidad: Cristal Claro', src: './assets/visuals/visual-xmas-snow-crystal-light.jpg', bestFor: 'light' },
   { id: 'dna-glass', label: 'ADN Cristal 3D', src: './assets/visuals/visual-dna-glass-dark.jpg', bestFor: 'dark' },
   { id: 'cardiac-ecg', label: 'Corazón ECG 3D', src: './assets/visuals/visual-cardiac-ecg-3d.jpg', bestFor: 'dark' },
   { id: 'bionic-neuro', label: 'Mano Biónica 3D', src: './assets/visuals/visual-bionic-neuro-tech.jpg', bestFor: 'dark' },
@@ -104,7 +118,8 @@ export function VisualArtBackdrop({
   const isLightArt =
     artworkId === 'clinical-light' ||
     artworkId === 'light-dna-crystal' ||
-    artworkId === 'aurora-light';
+    artworkId === 'aurora-light' ||
+    artworkId === 'xmas-snow-crystal-light';
   const imgOpacity = theme.isDark
     ? clamped * (isLightArt ? 0.42 : 0.96)
     : clamped * (isLightArt ? 0.95 : 0.28);
@@ -440,6 +455,28 @@ export function getGlassCardStyle(theme, accentColor = null) {
     };
   }
 
+  if (ds === 'christmas-festive') {
+    const goldEdge = theme.isDark
+      ? '1.5px solid rgba(255, 204, 102, 0.40)'
+      : '1.5px solid rgba(196, 118, 0, 0.34)';
+    return {
+      background: customTint
+        ? theme.bgSurface
+        : theme.isDark
+          ? 'linear-gradient(145deg, rgba(16, 30, 56, 0.80) 0%, rgba(10, 18, 36, 0.86) 100%)'
+          : 'linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(253, 248, 236, 0.90) 100%)',
+      backdropFilter: 'blur(18px)',
+      WebkitBackdropFilter: 'blur(18px)',
+      borderTop: goldEdge,
+      borderRight: goldEdge,
+      borderBottom: goldEdge,
+      borderLeft: accentColor ? `5px solid ${accentColor}` : `4px solid ${theme.accentPrimary || '#FFB833'}`,
+      boxShadow: theme.isDark
+        ? '0 20px 46px rgba(0, 6, 18, 0.56), inset 0 1px 0 rgba(255, 232, 178, 0.28)'
+        : '0 14px 32px rgba(140, 82, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+    };
+  }
+
   if (theme.isDark) {
     const baseBorder = '1.5px solid rgba(185, 230, 253, 0.24)';
     return {
@@ -679,6 +716,60 @@ export function DesignStyleOverlay({
             <line x1={cx} y1={cy - 12} x2={cx} y2={cy + 12} />
             <circle cx={cx} cy={cy} r={4.5} fill="none" />
           </g>
+        ))}
+      </svg>
+    );
+  }
+
+  if (designStyle === 'christmas-festive') {
+    const gold = isDark ? '#FFD27A' : '#C47600';
+    const goldDeep = isDark ? '#FFA300' : '#9E6200';
+    const innerM = m + 8;
+    const starPath = (cx, cy, r) =>
+      `M ${cx} ${cy - r} Q ${cx} ${cy} ${cx + r} ${cy} Q ${cx} ${cy} ${cx} ${cy + r} Q ${cx} ${cy} ${cx - r} ${cy} Q ${cx} ${cy} ${cx} ${cy - r} Z`;
+
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 18 }}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="xmas-gold-frame" x1="0" y1="0" x2={width} y2={height} gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={gold} stopOpacity="0.95" />
+            <stop offset="50%" stopColor={goldDeep} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={gold} stopOpacity="0.95" />
+          </linearGradient>
+        </defs>
+
+        {/* Warm festive outer shimmer line + fine double gold border */}
+        <rect x={m} y={m} width={width - m * 2} height={height - m * 2} rx={16} fill="none" stroke="url(#xmas-gold-frame)" strokeWidth={2.8} />
+        <rect x={innerM} y={innerM} width={width - innerM * 2} height={height - innerM * 2} rx={12} fill="none" stroke={gold} strokeWidth={1.1} strokeOpacity={0.45} />
+
+        {/* Delicate hanging golden star ornaments strictly in outer corners (clear of logo & badges) */}
+        {[
+          { x: Math.round(width * 0.042), len: 30, r: 8.5 },
+          { x: Math.round(width * 0.958), len: 30, r: 8.5 },
+          { x: Math.round(width * 0.44), len: 18, r: 5.5 },
+          { x: Math.round(width * 0.56), len: 24, r: 6.5 },
+        ].map((o, i) => (
+          <g key={i}>
+            <line x1={o.x} y1={m} x2={o.x} y2={m + o.len} stroke={gold} strokeWidth={1.4} strokeOpacity={0.85} />
+            <circle cx={o.x} cy={m + o.len} r={o.r * 0.48} fill={gold} opacity={0.28} />
+            <path d={starPath(o.x, m + o.len, o.r)} fill={gold} />
+          </g>
+        ))}
+
+        {/* Small twinkling corner stars */}
+        {[
+          [m + 18, height - m - 18, 7],
+          [width - m - 18, height - m - 18, 7],
+          [width * 0.5, m, 9],
+          [width * 0.5, height - m, 8],
+        ].map(([cx, cy, r], idx) => (
+          <path key={`cs-${idx}`} d={starPath(cx, cy, r)} fill={gold} opacity={0.92} />
         ))}
       </svg>
     );

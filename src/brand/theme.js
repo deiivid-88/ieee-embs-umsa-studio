@@ -425,6 +425,26 @@ export const COLOR_PRESET_PALETTES = [
       accentSecondary: '#BA0C2F',
     },
   },
+  {
+    id: 'xmas-crimson-gold',
+    label: 'Navidad Rojo & Oro',
+    swatches: ['#1B060D', '#FFA300', '#BA0C2F', '#FFF8E6'],
+    overrides: {
+      bgCanvas: '#1B060D',
+      accentPrimary: '#FFA300',
+      accentSecondary: '#BA0C2F',
+    },
+  },
+  {
+    id: 'xmas-pine-gold',
+    label: 'Pino & Dorado',
+    swatches: ['#051D17', '#FFB833', '#00843D', '#ECFDF5'],
+    overrides: {
+      bgCanvas: '#051D17',
+      accentPrimary: '#FFB833',
+      accentSecondary: '#00843D',
+    },
+  },
 ];
 
 function hexToRgba(hex, alpha = 1) {
@@ -553,6 +573,38 @@ export function applyDesignStyleAndColors(baseTheme, designStyle = 'cinematic', 
       t.accentEmbsText = '#007377';
       t.borderSubtle = '#B7D5ED';
       t.borderStrong = '#00629B';
+    }
+  } else if (designStyle === 'christmas-festive') {
+    if (isDark) {
+      t.bgCanvas = '#06142A';
+      t.bgCanvasGradient =
+        'radial-gradient(circle at 82% 16%, rgba(255, 184, 51, 0.24) 0%, rgba(186, 12, 47, 0.16) 44%, rgba(6, 20, 42, 0) 76%), linear-gradient(155deg, #071934 0%, #051124 58%, #160A18 100%)';
+      t.accentPrimary = '#FFB833';
+      t.accentSignal = '#FFA300';
+      t.accentEmbsText = '#FFD98E';
+      t.borderSubtle = 'rgba(255, 204, 102, 0.32)';
+      t.borderStrong = 'rgba(255, 184, 51, 0.80)';
+      t.borderPurple = 'rgba(255, 163, 0, 0.58)';
+      t.bgPillBlue = 'rgba(196, 118, 0, 0.30)';
+      t.bgPillPurple = 'rgba(186, 12, 47, 0.32)';
+      t.textPillPurple = '#FFEBD0';
+      t.motifColorPrimary = '#FFD480';
+      t.motifColorSecondary = '#00B5E2';
+    } else {
+      t.bgCanvas = '#FFFDF8';
+      t.bgCanvasGradient = 'linear-gradient(160deg, #FFFDF9 0%, #FBF5E8 100%)';
+      t.bgSurface = '#FFFFFF';
+      t.bgElevated = '#FAF4E6';
+      t.accentPrimary = '#B46900';
+      t.accentEmbs = '#BA0C2F';
+      t.accentEmbsText = '#9E0A28';
+      t.borderSubtle = '#E7D5B4';
+      t.borderStrong = '#C47600';
+      t.borderPurple = 'rgba(186, 12, 47, 0.42)';
+      t.bgPillPurple = '#FCECEF';
+      t.textPillPurple = '#9E0A28';
+      t.motifColorPrimary = '#C47600';
+      t.motifColorSecondary = '#BA0C2F';
     }
   }
 
@@ -687,6 +739,7 @@ export const BIOMEDICAL_MOTIFS = [
   { id: 'dna-helix-lattice', label: 'Hélice Molecular EMBS' },
   { id: 'neural-cellular-mesh', label: 'Malla Neuronal / Celular' },
   { id: 'biosignal-contours', label: 'Curvas de Telemetría' },
+  { id: 'christmas-snowflakes', label: 'Copos & Destellos Navideños' },
   { id: 'none', label: 'Sin motivo' },
 ];
 

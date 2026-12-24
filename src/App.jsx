@@ -141,9 +141,9 @@ function mergeWithBaseCalendar(list) {
 
 function mergeWithDefaultPresets(list) {
   const safeList = Array.isArray(list) ? list : [];
-  const existingIds = new Set(safeList.map((p) => p.id));
-  const missing = DEFAULT_STUDIO_PRESETS.filter((p) => !existingIds.has(p.id));
-  return missing.length > 0 ? [...safeList, ...missing] : safeList;
+  const defaultIds = new Set(DEFAULT_STUDIO_PRESETS.map((p) => p.id));
+  const userPresets = safeList.filter((p) => !defaultIds.has(p.id));
+  return [...userPresets, ...DEFAULT_STUDIO_PRESETS];
 }
 
 function loadSavedPresets() {
@@ -1062,6 +1062,9 @@ export default function App() {
         formatId: ev.formatId || prev[targetTpl.id]?.formatId || '4:5',
         designStyle: ev.designStyle || 'cinematic',
         artworkId: ev.artworkId || targetTpl.defaultArtwork || 'dna-glass',
+        ...(ev.isFestive && ev.month === 12
+          ? { motif: 'christmas-snowflakes', opacity: 0.2, artworkIntensity: 0.85 }
+          : {}),
       },
     }));
 
@@ -2236,7 +2239,7 @@ export default function App() {
               <div className="flex items-center gap-2 min-w-0">
                 <div className="flex items-center gap-1 bg-[#061124] p-1 rounded-xl border border-slate-800 overflow-x-auto studio-scroll max-w-[740px]">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-1.5 shrink-0 hidden 2xl:inline">
-                    Diseño (8):
+                    Diseño ({DESIGN_STYLES.length}):
                   </span>
                   {DESIGN_STYLES.map((ds, idx) => {
                     const isAct = rawDesignStyle === ds.id;

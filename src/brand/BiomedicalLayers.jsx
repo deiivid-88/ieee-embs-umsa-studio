@@ -54,8 +54,9 @@ export default function BiomedicalLayers({
   isDocument = false,
   uid = 'layer',
 }) {
-  // Enforce BRAND_SYSTEM.md strict opacity ceiling
-  const maxOp = isDocument ? 0.055 : theme.isDark ? 0.14 : 0.10;
+  // Enforce BRAND_SYSTEM.md strict opacity ceiling (slightly higher ceiling for subtle festive snowflakes)
+  const isFestiveMotif = motif === 'christmas-snowflakes';
+  const maxOp = isDocument ? 0.055 : isFestiveMotif ? (theme.isDark ? 0.24 : 0.16) : theme.isDark ? 0.14 : 0.10;
   const clampedOpacity = Math.max(0, Math.min(opacity, maxOp));
 
   const primary = theme.motifColorPrimary;
@@ -240,6 +241,51 @@ export default function BiomedicalLayers({
       return { curves, topCurves };
     }
 
+    if (motif === 'christmas-snowflakes') {
+      const flakes = [];
+      const sparkles = [];
+      const bokeh = [];
+      const flakeCount = 22;
+      for (let i = 0; i < flakeCount; i++) {
+        // Place most snowflakes around top, bottom, and sides for clean center typography
+        const zone = rand();
+        let x = rand() * width;
+        let y = rand() * height;
+        if (zone < 0.35) {
+          y = rand() * height * 0.28;
+        } else if (zone < 0.68) {
+          y = height * (0.72 + rand() * 0.28);
+        } else if (zone < 0.84) {
+          x = rand() * width * 0.22;
+        } else {
+          x = width * (0.78 + rand() * 0.22);
+        }
+        const r = 10 + rand() * 20;
+        const rot = rand() * 60;
+        const color = i % 3 === 0 ? '#FFD480' : i % 3 === 1 ? primary : '#FFFFFF';
+        flakes.push({ x, y, r, rot, color, strokeW: r > 20 ? 1.8 : 1.3 });
+      }
+      for (let i = 0; i < 28; i++) {
+        sparkles.push({
+          x: rand() * width,
+          y: rand() * height,
+          s: 4 + rand() * 9,
+          color: i % 2 === 0 ? '#FFE3A3' : '#FFFFFF',
+          alpha: 0.45 + rand() * 0.5,
+        });
+      }
+      for (let i = 0; i < 16; i++) {
+        bokeh.push({
+          x: rand() * width,
+          y: rand() * height,
+          r: 14 + rand() * 32,
+          color: i % 3 === 0 ? '#FFA300' : i % 3 === 1 ? secondary : primary,
+          alpha: 0.08 + rand() * 0.14,
+        });
+      }
+      return { flakes, sparkles, bokeh };
+    }
+
     return null;
   }, [motif, seed, width, height, primary, secondary]);
 
@@ -419,6 +465,45 @@ export default function BiomedicalLayers({
             ))}
             {geometry.topCurves.map((c, idx) => (
               <path key={`t-${idx}`} d={c.d} fill="none" stroke={c.color} strokeWidth="1.25" strokeOpacity="0.7" />
+            ))}
+          </>
+        )}
+
+        {motif === 'christmas-snowflakes' && (
+          <>
+            {geometry.bokeh.map((b, idx) => (
+              <circle key={`bk-${idx}`} cx={b.x} cy={b.y} r={b.r} fill={b.color} opacity={b.alpha} />
+            ))}
+            {geometry.flakes.map((f, idx) => {
+              const bPos = f.r * 0.58;
+              const bLen = f.r * 0.28;
+              return (
+                <g
+                  key={`fl-${idx}`}
+                  transform={`translate(${f.x.toFixed(1)}, ${f.y.toFixed(1)}) rotate(${f.rot.toFixed(1)})`}
+                  stroke={f.color}
+                  strokeWidth={f.strokeW}
+                  strokeLinecap="round"
+                  fill="none"
+                >
+                  {[0, 60, 120].map((deg) => (
+                    <g key={deg} transform={`rotate(${deg})`}>
+                      <line x1={0} y1={-f.r} x2={0} y2={f.r} />
+                      <polyline points={`${-bLen},${-bPos - bLen * 0.65} 0,${-bPos} ${bLen},${-bPos - bLen * 0.65}`} />
+                      <polyline points={`${-bLen},${bPos + bLen * 0.65} 0,${bPos} ${bLen},${bPos + bLen * 0.65}`} />
+                    </g>
+                  ))}
+                  <circle cx={0} cy={0} r={Math.max(1.8, f.r * 0.14)} fill={f.color} stroke="none" />
+                </g>
+              );
+            })}
+            {geometry.sparkles.map((sp, idx) => (
+              <path
+                key={`sp-${idx}`}
+                d={`M ${sp.x} ${sp.y - sp.s} Q ${sp.x} ${sp.y} ${sp.x + sp.s} ${sp.y} Q ${sp.x} ${sp.y} ${sp.x} ${sp.y + sp.s} Q ${sp.x} ${sp.y} ${sp.x - sp.s} ${sp.y} Q ${sp.x} ${sp.y} ${sp.x} ${sp.y - sp.s} Z`}
+                fill={sp.color}
+                opacity={sp.alpha}
+              />
             ))}
           </>
         )}
