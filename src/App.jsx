@@ -39,7 +39,7 @@ import {
   applyDesignStyleAndColors,
   getThemeTokens,
 } from './brand/theme';
-import { DEFAULT_TEMPLATE_DATA } from './brand/defaultData';
+import { DEFAULT_STUDIO_PRESETS, DEFAULT_TEMPLATE_DATA } from './brand/defaultData';
 import { INITIAL_CALENDAR_2027 } from './brand/calendar2027';
 import { DESIGN_STYLES, DesignStyleOverlay, resolveBaseLayout } from './brand/DynamicVisuals';
 import {
@@ -132,12 +132,27 @@ function loadSavedDraft() {
   }
 }
 
+function mergeWithBaseCalendar(list) {
+  const safeList = Array.isArray(list) ? list : [];
+  const existingIds = new Set(safeList.map((ev) => ev.id));
+  const missing = INITIAL_CALENDAR_2027.filter((ev) => !existingIds.has(ev.id));
+  return missing.length > 0 ? [...safeList, ...missing] : safeList;
+}
+
+function mergeWithDefaultPresets(list) {
+  const safeList = Array.isArray(list) ? list : [];
+  const existingIds = new Set(safeList.map((p) => p.id));
+  const missing = DEFAULT_STUDIO_PRESETS.filter((p) => !existingIds.has(p.id));
+  return missing.length > 0 ? [...safeList, ...missing] : safeList;
+}
+
 function loadSavedPresets() {
   try {
     const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return mergeWithDefaultPresets(parsed);
   } catch {
-    return [];
+    return DEFAULT_STUDIO_PRESETS;
   }
 }
 
@@ -146,9 +161,9 @@ function loadSavedCalendar() {
     const rawV2 = localStorage.getItem(CALENDAR_STORAGE_KEY);
     if (rawV2) {
       const parsed = JSON.parse(rawV2);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return mergeWithBaseCalendar(parsed);
     }
-    // Migrate statuses & any custom events from legacy v1 (30 dates) into the new 46-date calendar
+    // Migrate statuses & any custom events from legacy v1 (30 dates) into the new 48-date calendar
     const rawV1 = localStorage.getItem('ieee_embs_umsa_calendar_2027_v1');
     if (rawV1) {
       const parsedV1 = JSON.parse(rawV1);
@@ -378,7 +393,7 @@ export default function App() {
       if (!calRes.error && Array.isArray(calRes.data)) {
         setCloudCalendarCount(calRes.data.length);
         if (calRes.data.length > 0) {
-          setCalendarEvents(calRes.data);
+          setCalendarEvents(mergeWithBaseCalendar(calRes.data));
         }
       }
       if (!settingsRes.error && settingsRes.data?.template_defaults) {
@@ -392,9 +407,10 @@ export default function App() {
         });
       }
       if (!preRes.error && Array.isArray(preRes.data) && preRes.data.length > 0) {
-        setPresets(preRes.data);
+        const mergedPresets = mergeWithDefaultPresets(preRes.data);
+        setPresets(mergedPresets);
         try {
-          localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(preRes.data));
+          localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(mergedPresets));
         } catch {
           // ignore
         }
@@ -450,7 +466,7 @@ export default function App() {
           const { data, error } = await fetchCloudCalendar();
           if (!error && Array.isArray(data)) {
             setCloudCalendarCount(data.length);
-            if (data.length > 0) setCalendarEvents(data);
+            if (data.length > 0) setCalendarEvents(mergeWithBaseCalendar(data));
           }
         }
       )
@@ -477,7 +493,7 @@ export default function App() {
         async () => {
           const { data, error } = await fetchCloudPresets();
           if (!error && Array.isArray(data)) {
-            setPresets(data);
+            setPresets(mergeWithDefaultPresets(data));
           }
         }
       )
@@ -995,9 +1011,11 @@ export default function App() {
           type: 'efemeride',
           dateDay: ev.day,
           dateMonth: ev.monthLabel,
-          kicker: `CALENDARIO 2027 · ${(ev.platforms || []).slice(0, 2).join(' & ')}`,
+          kicker: ev.kicker || `CALENDARIO 2027 · ${(ev.platforms || []).slice(0, 2).join(' & ')}`,
           title: ev.title,
           body: ev.hook || cur.slides?.[targetIdx]?.body || '',
+          ...(ev.highlightStat !== undefined ? { highlightStat: ev.highlightStat } : {}),
+          ...(ev.highlightLabel !== undefined ? { highlightLabel: ev.highlightLabel } : {}),
         };
         updated = { ...cur, slides, activeSlideIndex: targetIdx };
       } else if (targetTpl.id === 'social-event') {
@@ -1089,11 +1107,23 @@ export default function App() {
   };
 
   const handleLoadPreset = (preset) => {
+    const targetTpl = TEMPLATE_CATALOG.find((t) => t.id === preset.templateId) || activeTemplate;
+    const baseStyle = buildDefaultStyleForTemplate(targetTpl);
     setTemplateDataMap((prev) => ({ ...prev, [preset.templateId]: preset.data }));
     if (preset.style) {
-      setStyleConfigMap((prev) => ({ ...prev, [preset.templateId]: preset.style }));
+      setStyleConfigMap((prev) => ({
+        ...prev,
+        [preset.templateId]: {
+          ...baseStyle,
+          ...preset.style,
+          colorOverrides: preset.style.colorOverrides || {},
+          layers: preset.style.layers || [],
+          layoutShift: preset.style.layoutShift || { x: 0, y: 0, scale: 1 },
+        },
+      }));
     }
     if (preset.themeMode) setThemeMode(preset.themeMode);
+    setSelectedLayerId(null);
     setExportStatus(`Preset "${preset.name}" aplicado`);
     setTimeout(() => setExportStatus(''), 2200);
   };

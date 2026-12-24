@@ -1,5 +1,5 @@
 // Calendario Editorial Anual 2027 — IEEE EMBS UMSA (La Paz, Bolivia)
-// 46 fechas estratégicas verificadas: Salud, Pioneros de Ingeniería Biomédica, IEEE, UMSA y Bolivia
+// 48 fechas estratégicas verificadas: Salud, Pioneros de Ingeniería Biomédica, IEEE, UMSA, Bolivia y Fiestas
 
 export const CALENDAR_MONTHS = [
   { id: 0, short: 'Todos', name: 'Todo el año 2027' },
@@ -40,6 +40,88 @@ export const CALENDAR_STATUSES = {
 export function buildPlatformCopy(ev, platform = 'instagram') {
   const dateLabel = `${ev.day} de ${ev.monthLabel.charAt(0) + ev.monthLabel.slice(1).toLowerCase()} de 2027`;
   const tags = ev.hashtags || '#IEEEEMBSUMSA #IngenieriaBiomedica #IEEE #UMSA';
+  const isFestive = Boolean(ev.isFestive || ev.id === 'cal-31' || ev.id === 'cal-00');
+
+  if (isFestive) {
+    const isNewYear = ev.id === 'cal-00' || ev.month === 1;
+    if (platform === 'linkedin') {
+      return isNewYear
+        ? `${ev.title}
+
+Desde la Directiva Electa Gestión 2027 del Capítulo Estudiantil IEEE Engineering in Medicine and Biology Society (EMBS) — Universidad Mayor de San Andrés (UMSA), extendemos un cordial saludo a nuestras autoridades universitarias, docentes, investigadores, voluntarios y aliados estratégicos en este inicio de año.
+
+${ev.hook}
+
+Renovamos nuestro compromiso de impulsar la excelencia académica, la bioinstrumentación, la ingeniería clínica y la salud digital desde La Paz, Bolivia hacia toda la Región 9 de IEEE.
+
+${tags} #IEEEBolivia #Region9 #HealthTech`
+        : `${ev.title}
+
+Desde el Capítulo Estudiantil IEEE Engineering in Medicine and Biology Society (EMBS) — Universidad Mayor de San Andrés (UMSA), extendemos un afectuoso saludo de fin de año a nuestras autoridades universitarias, docentes, investigadores, estudiantes, voluntarios y aliados.
+
+${ev.hook}
+
+Les deseamos salud, paz y bienestar junto a sus seres queridos, renovando nuestra vocación de poner la ingeniería al servicio de la vida y la salud durante la Gestión 2027.
+
+${tags} #IEEEBolivia #Region9 #HealthTech`;
+    }
+
+    if (platform === 'tiktok') {
+      return isNewYear
+        ? `GUION CORTO TIKTOK / REELS (25–35 s) — ${ev.title}
+
+[00–03s · APERTURA EN PANTALLA]
+Texto grande: "¡Feliz Año Nuevo 2027!"
+Directiva en cámara / voz en off: "¡Arrancamos la Gestión 2027 en IEEE EMBS UMSA!"
+
+[03–15s · MENSAJE PRINCIPAL]
+${ev.hook}
+(Mostrar clips rápidos de talleres, prototipos de laboratorio o el arte 3D del capítulo.)
+
+[15–25s · CIERRE Y COMUNIDAD]
+"Gracias por ser parte de esta comunidad. Este año se vienen grandes talleres, ponencias y proyectos biomédicos en La Paz. ¡Síguenos en @ieee.embs.umsa!"
+
+CAPTION TIKTOK:
+${ev.title} — ${ev.hook}
+${tags}`
+        : `GUION CORTO TIKTOK / REELS (25–35 s) — ${ev.title}
+
+[00–03s · APERTURA EN PANTALLA]
+Texto grande: "¡Felices Fiestas! — IEEE EMBS UMSA"
+Directiva en cámara / voz en off: "Desde el Capítulo Estudiantil IEEE EMBS UMSA queremos enviarte un saludo especial."
+
+[03–15s · MENSAJE DE BIENESTAR]
+${ev.hook}
+(Fondo suave con música instrumental navideña y fotos del equipo o el diseño Gala Dorada.)
+
+[15–25s · CIERRE]
+"Nos vemos en la Gestión 2027 con más ciencia, tecnología médica y comunidad. ¡Felices fiestas!"
+
+CAPTION TIKTOK:
+${ev.title} — ${ev.hook}
+${tags}`;
+    }
+
+    return isNewYear
+      ? `¡Feliz Año Nuevo 2027! — IEEE EMBS UMSA
+
+${ev.hook}
+
+A toda nuestra comunidad universitaria, docentes, voluntarios y aliados: gracias por acompañarnos. Que este 2027 esté lleno de salud, aprendizaje, proyectos e innovación al servicio de la vida.
+
+Síguenos en @ieee.embs.umsa para enterarte de nuestra convocatoria de voluntarios, talleres y Jornadas Biomédicas 2027.
+
+${tags}`
+      : `¡Feliz Navidad y Felices Fiestas! — IEEE EMBS UMSA
+
+${ev.hook}
+
+Que este cierre de año renueve nuestra energía para seguir impulsando la Ingeniería en Medicina y Biología en Bolivia durante la Gestión 2027.
+
+Les deseamos unas fiestas llenas de salud, paz y bienestar junto a sus seres queridos.
+
+${tags}`;
+  }
 
   if (platform === 'linkedin') {
     return `${ev.title} | ${dateLabel}
@@ -95,6 +177,28 @@ ${tags}`;
 
 export const INITIAL_CALENDAR_2027 = [
   // ================= ENERO =================
+  {
+    id: 'cal-00',
+    date: '2027-01-01',
+    month: 1,
+    day: '01',
+    monthLabel: 'ENERO',
+    title: '¡Feliz Año Nuevo 2027! — Inicio de Gestión IEEE EMBS UMSA',
+    category: 'ieee',
+    platforms: ['Instagram', 'Facebook', 'LinkedIn'],
+    templateId: 'social-carousel',
+    formatId: '4:5',
+    designStyle: 'neon-cyber',
+    artworkId: 'cardiac-ecg',
+    mode: 'dark',
+    status: 'pendiente',
+    isFestive: true,
+    kicker: 'GESTIÓN 2027 · IEEE EMBS UMSA',
+    highlightStat: '2027',
+    highlightLabel: 'Un nuevo año impulsando la Ingeniería en Medicina y Biología en Bolivia',
+    hook: 'Iniciamos la Gestión 2027 con nuevos talleres de bioinstrumentación, investigación científica y grandes retos para nuestra comunidad UMSA.',
+    hashtags: '#FelizAnioNuevo2027 #IEEEEMBSUMSA #Gestion2027 #IngenieriaBiomedica #UMSA',
+  },
   {
     id: 'cal-01',
     date: '2027-01-12',
@@ -944,5 +1048,27 @@ export const INITIAL_CALENDAR_2027 = [
     status: 'pendiente',
     hook: 'Métricas del año, talleres realizados, voluntarios destacados y agradecimientos de la Directiva 2027.',
     hashtags: '#Resumen2027 #IEEEEMBSUMSA #ComunidadIEEE #Bolivia',
+  },
+  {
+    id: 'cal-31',
+    date: '2027-12-25',
+    month: 12,
+    day: '25',
+    monthLabel: 'DICIEMBRE',
+    title: '¡Feliz Navidad y Felices Fiestas! — IEEE EMBS UMSA',
+    category: 'ieee',
+    platforms: ['Instagram', 'Facebook', 'LinkedIn'],
+    templateId: 'social-carousel',
+    formatId: '4:5',
+    designStyle: 'academic-gold',
+    artworkId: 'dna-glass',
+    mode: 'dark',
+    status: 'pendiente',
+    isFestive: true,
+    kicker: 'SALUDO INSTITUCIONAL · IEEE EMBS UMSA',
+    highlightStat: '2027',
+    highlightLabel: 'Salud, paz y ciencia al servicio de la vida para toda nuestra comunidad',
+    hook: 'Desde el Capítulo Estudiantil IEEE EMBS UMSA deseamos a estudiantes, docentes, voluntarios y aliados unas felices fiestas llenas de salud, paz y unión.',
+    hashtags: '#FelizNavidad #FelicesFiestas #IEEEEMBSUMSA #IEEEBolivia #UMSA',
   },
 ];
